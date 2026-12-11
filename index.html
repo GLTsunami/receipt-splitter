@@ -115,8 +115,55 @@ background:linear-gradient(var(--c1),var(--c1)) 0 0/5px 50% no-repeat,linear-gra
 .seg button:disabled{opacity:.4;cursor:default}
 #themeBtn{display:inline-flex;align-items:center;gap:8px}
 #themeBtn i{width:18px;height:18px;border-radius:50%;background:conic-gradient(var(--a) 0 50%,var(--b) 0);flex:none}
-dialog#theme{border:0;padding:0;background:var(--bg);color:var(--ink);border-radius:calc(var(--r,8px)*1.5);width:min(640px,calc(100% - 24px));max-height:calc(100dvh - 24px);box-shadow:0 20px 60px rgba(0,0,0,.4)}
-dialog#theme::backdrop{background:rgba(0,0,0,.5)}
+dialog.sheet{border:0;padding:0;background:var(--bg);color:var(--ink);border-radius:calc(var(--r,8px)*1.5);width:min(640px,calc(100% - 24px));max-height:calc(100dvh - 24px);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
+[hidden]{display:none!important}
+.tabs{display:flex;gap:4px;padding:0 max(16px,calc((100% - 1240px)/2));border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs a{padding:10px 14px;min-height:46px;color:var(--mute);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px;display:flex;gap:8px;align-items:center;white-space:nowrap}
+.tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs small{background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:0 8px;font-size:13px}
+.tabs small:empty{display:none}
+#saveExp,#copy{width:100%}
+#saveN{margin:8px 0 12px}
+#ledger{display:block;max-width:900px}
+.bal{border-top:6px solid var(--ink);padding-top:16px}
+.bal p{margin:0}
+#balL{font-size:19px;font-weight:600}
+#balV{display:block;font-size:clamp(48px,10vw,76px);line-height:1;font-weight:700;margin:8px 0 6px}
+#balV.a{color:var(--a)}#balV.b{color:var(--b)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.mon{margin-top:32px}
+.mh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 16px;border-bottom:2px solid var(--ink);padding-bottom:6px}
+.mh small{color:var(--mute);font-size:14px}
+.ents{list-style:none;margin:0;padding:0}
+.ent{width:100%;display:grid;grid-template-columns:2.8em minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:12px 6px;min-height:60px}
+.ent:hover{background:var(--soft)}
+.dt{text-align:center;line-height:1.1;color:var(--mute);font-size:13px}
+.dt b{display:block;font-size:21px;color:var(--ink)}
+.ds b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds small,.ef small{color:var(--mute);font-size:13px}
+.pay .ds b{font-style:italic}
+.ef{text-align:right;line-height:1.25}
+.ef b{display:block;font-size:17px}
+.ef.a b{color:var(--a)}.ef.b b{color:var(--b)}
+.data{margin-top:40px;border-top:1px solid var(--line);padding-top:4px}
+.fld{display:block;margin-top:14px}
+.fld>span{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.fld input{width:100%;border:1px solid var(--line);border-radius:var(--r,8px);background:var(--bg);padding:9px 12px;font-size:16px;min-height:44px}
+.fld input:disabled{background:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.two .fa>span{color:var(--a);font-weight:600}.two .fb>span{color:var(--b);font-weight:600}
+.seg.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:1px;border:0;width:100%}
+.seg.grid button{background:var(--bg);border:0;box-shadow:0 0 0 1px var(--line)}
+.seg.grid button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.thfoot .btn{margin-left:auto}
+#edR{margin-top:16px;padding:12px 14px;background:var(--soft);border-radius:var(--r,8px);font-size:15px}
+#edR b{display:block;font-size:17px}
+#edR.bad{background:var(--bbg)}
+#edItems{margin-top:12px;font-size:14px}
+#edItems ul{list-style:none;padding:0;margin:6px 0 0;max-height:180px;overflow:auto}
+#edItems li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dotted var(--line)}
+#edItems .a{color:var(--a)}#edItems .b{color:var(--b)}
 .th{padding:16px 20px 20px;border-top:6px solid var(--ink)}
 .thhead{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;margin-top:12px}
@@ -189,7 +236,8 @@ label.opt small{display:block;color:var(--mute);font-size:13px}
   <button class="ghost" id="themeBtn" type="button" aria-haspopup="dialog"><i aria-hidden="true"></i>Theme</button>
   <span id="off"></span>
 </header>
-<main>
+<nav class="tabs" aria-label="Views"><a href="#split" data-v="split">Split a receipt</a><a href="#expenses" data-v="ledger">Expenses <small id="navBal"></small></a></nav>
+<main id="split">
 <section>
   <div id="drop">
     <p><b>Add a receipt</b>Choose a PDF or a photo, drop it here, or paste an image. Several photos of one long receipt are read together. Everything is read on this device.</p>
@@ -213,9 +261,9 @@ label.opt small{display:block;color:var(--mute);font-size:13px}
   <div class="sum"><span>Total to split</span><b id="tt"></b></div>
   <div class="paid"><span>Paid by</span><div class="seg" id="payer"><button data-p="a" id="pa"></button><button data-p="b" id="pb"></button></div></div>
   <p id="owe"></p>
-  <button class="btn" id="copy" type="button">Copy summary</button>
-  <h3>In Splitwise</h3>
-  <ol id="sw"></ol>
+  <button class="btn" id="saveExp" type="button">Add to expenses</button>
+  <p class="note" id="saveN"></p>
+  <button class="ghost" id="copy" type="button">Copy summary</button>
   <h3>Receipt check</h3>
   <ul class="chk" id="chk"></ul>
   <h3>What to split</h3>
@@ -226,10 +274,26 @@ label.opt small{display:block;color:var(--mute);font-size:13px}
   <div class="pct"><span>Shared items</span><input type="range" id="pct" min="0" max="100" step="5"><span id="pctl"></span></div>
 </aside>
 </main>
+<main id="ledger" hidden>
+  <section class="bal" aria-live="polite">
+    <p id="balL"></p>
+    <b id="balV"></b>
+    <p class="note" id="balS"></p>
+    <div class="acts"><button class="btn" id="newExp" type="button">+ Add expense</button><button class="ghost" id="settle" type="button">Settle up</button></div>
+  </section>
+  <div id="months"></div>
+  <section class="data">
+    <h3>Backup and sharing</h3>
+    <p class="note">Expenses are saved on this device only. Export a backup now and then to keep them safe. To share with the other phone, send the backup file and import it there: importing merges both lists, so you can each add expenses and swap files. Use the same two names, in the same order, on both phones.</p>
+    <div class="tools"><button class="ghost" id="expB" type="button">Export backup</button><button class="ghost" id="impB" type="button">Import backup</button><button class="ghost" id="csvB" type="button">Download spreadsheet (CSV)</button></div>
+    <input type="file" id="impF" accept=".json,application/json" hidden>
+    <p class="note" id="lnote" role="status"></p>
+  </section>
+</main>
 <div id="mini" aria-hidden="true"><span class="a" id="ma"></span><a href="#owe">details</a><span class="b" id="mb"></span></div>
 <div id="over">Drop the receipt</div>
 <div id="zoom" role="dialog" aria-label="Receipt preview"><img id="zimg" alt="Receipt"></div>
-<dialog id="theme" aria-labelledby="thH">
+<dialog id="theme" class="sheet" aria-labelledby="thH">
   <form method="dialog" class="th">
     <div class="thhead"><h2 id="thH">Theme</h2><button class="x" value="close" aria-label="Close">×</button></div>
     <div id="swatches" class="sw" role="radiogroup" aria-label="Themes"></div>
@@ -248,6 +312,24 @@ label.opt small{display:block;color:var(--mute);font-size:13px}
     </div>
     <p class="note" id="tcon"></p>
     <div class="thfoot"><button type="button" class="ghost" id="treset">Reset to default</button><button class="btn" value="close">Done</button></div>
+  </form>
+</dialog>
+<dialog id="ed" class="sheet" aria-labelledby="edH">
+  <form method="dialog" class="th" id="edF">
+    <div class="thhead"><h2 id="edH">Add expense</h2><button class="x" type="button" id="edC" aria-label="Close">×</button></div>
+    <div id="edExp">
+      <label class="fld"><span>Description</span><input id="edD" maxlength="60" placeholder="Groceries, dinner, rent…" autocomplete="off"></label>
+    </div>
+    <div class="fld" id="edDirW"><span>Who paid whom</span><div class="seg grid" id="edDir" role="group" aria-label="Who paid whom"><button type="button" data-d="b"></button><button type="button" data-d="a"></button></div></div>
+    <div class="two"><label class="fld"><span>Amount</span><input id="edA" inputmode="decimal" placeholder="0,00" autocomplete="off"></label><label class="fld"><span>Date</span><input id="edT" type="date"></label></div>
+    <div id="edExp2">
+      <div class="fld"><span>Paid by</span><div class="seg" id="edP" role="group" aria-label="Paid by"><button type="button" data-p="a"></button><button type="button" data-p="b"></button></div></div>
+      <div class="fld"><span>Split</span><div class="seg grid" id="edM" role="group" aria-label="How to split"><button type="button" data-m="items">By items</button><button type="button" data-m="equal">Equally</button><button type="button" data-m="exact">Amounts</button><button type="button" data-m="percent">Percent</button><button type="button" data-m="shares">Shares</button></div></div>
+      <div id="edX"></div>
+      <details id="edItems" hidden><summary>Receipt items</summary><ul></ul></details>
+    </div>
+    <div id="edR" aria-live="polite"></div>
+    <div class="thfoot"><button type="button" class="ghost" id="edDel">Delete</button><button type="button" class="btn" id="edS">Save</button></div>
   </form>
 </dialog>
 <div id="toast" role="status"><span id="toastT"></span><button id="toastU" type="button">Undo</button></div>
@@ -416,8 +498,9 @@ function renderTotals(){
   $('#owe').textContent=`${nm(other)} owes ${nm(payer)} ${fmt(c[other])}`;
   $('#ma').textContent=`${nm('a')} ${fmt(c.a)}`;$('#mb').textContent=`${nm('b')} ${fmt(c.b)}`;
   $('#alla').textContent=nm('a');$('#allb').textContent=nm('b');
-  const desc=[R.store,R.date&&R.date.slice(8,10)+'/'+R.date.slice(5,7)].filter(Boolean).join(' ')||'Groceries';
-  $('#sw').innerHTML=`<li>Add an expense <b>${esc(desc)}</b> for <b>${esc(fmt(c.total))}</b>, paid by <b>${esc(nm(payer))}</b>.</li><li>Choose split <b>by exact amounts</b>: ${esc(nm('a'))} <b>${esc(fmt(c.a))}</b>, ${esc(nm('b'))} <b>${esc(fmt(c.b))}</b>.</li><li>Paste the copied summary into the notes, if you like.</li>`;
+  const saved=savedEntry();
+  $('#saveExp').textContent=saved?'Update saved expense':'Add to expenses';
+  $('#saveN').textContent=saved?`Saved in expenses as "${saved.desc}". Changes here aren't copied over until you update it.`:`Records ${fmt(c.total)} paid by ${nm(payer)} in your shared expenses, split the way you choose.`;
   const ck=[];
   if(R.subtotal!=null){const ok=Math.abs(c.gross-R.subtotal)<.01;ck.push([(ok?'Items match the receipt subtotal':`Items add up to ${fmt(c.gross)}, receipt says ${fmt(R.subtotal)}. Check for a missed or misread line`)+(R.subGuess?' (worked out from the total)':''),fmt(R.subtotal),!ok])}
   else ck.push(['Items before savings',fmt(c.gross)]);
@@ -441,7 +524,9 @@ function summary(){
 }
 
 let tt;
-function toast(msg,canUndo){$('#toastT').textContent=msg;$('#toastU').hidden=!canUndo;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(hideToast,5000)}
+let toastFn=null;
+// toast(message, action?, label?): action true = undo the last receipt change, or a function of its own
+function toast(msg,act,label){$('#toastT').textContent=msg;toastFn=typeof act==='function'?act:act?undo:null;$('#toastU').textContent=label||'Undo';$('#toastU').hidden=!toastFn;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(hideToast,6000)}
 function hideToast(){$('#toast').classList.remove('on')}
 function showErr(m){const e=$('#err');e.textContent=m;e.classList.toggle('on',!!m)}
 function busy(on,t,s,p){$('#busy').classList.toggle('on',on);$('#rc').hidden=on;if(t)$('#busyT').textContent=t;$('#busyS').textContent=s||'';$('#busyP').style.width=((p||0)*100)+'%'}
@@ -538,7 +623,7 @@ addEventListener('keydown',e=>{
 });
 $('#thumb').onclick=()=>{$('#zimg').src=$('#thumb').src;$('#zoom').classList.add('on')};
 $('#zoom').onclick=()=>$('#zoom').classList.remove('on');
-$('#undo').onclick=undo;$('#toastU').onclick=undo;
+$('#undo').onclick=undo;$('#toastU').onclick=()=>{const f=toastFn;hideToast();f&&f()};
 
 const item=el=>{const row=el.closest('.it');return row&&S.receipt.items.find(i=>i.id===row.dataset.id)};
 $('#list').addEventListener('click',e=>{
@@ -558,7 +643,218 @@ $('#basis').onchange=e=>{if(e.target.name!=='basis')return;S.basis=e.target.valu
 $('#sav').onchange=e=>{S.savings=e.target.checked;save();renderAll()};
 $('#pct').oninput=e=>{S.pct=+e.target.value;save();renderTotals()};
 $('#adjs').onchange=e=>{const i=e.target.dataset.adj;if(i==null)return;snap();S.receipt.adjustments[i].on=e.target.checked;save();renderTotals()};
-for(const w of ['a','b']){const el=$('#n'+w);el.value=S.names[w];el.oninput=()=>{S.names[w]=el.value.trim()||(w==='a'?'Me':'Partner');save();renderTotals();for(const x of document.querySelectorAll(`#list [data-w=${w}]`))x.textContent=nm(w)}}
+for(const w of ['a','b']){const el=$('#n'+w);el.value=S.names[w];el.oninput=()=>{S.names[w]=el.value.trim()||(w==='a'?'Me':'Partner');save();renderTotals();for(const x of document.querySelectorAll(`#list [data-w=${w}]`))x.textContent=nm(w);if(!$('#ledger').hidden)renderLedger()}}
+
+// ---------- expenses: the built-in Splitwise ----------
+// An entry is an expense {paidBy, amount, owe:{a,b}} or a payment {from, amount}. Deleting keeps a
+// tombstone (deleted:true) so that merging backups between phones also passes on deletions.
+const LKEY='receipt-splitter-ledger';
+let LG=null;try{LG=JSON.parse(localStorage.getItem(LKEY)||'null')}catch(e){}
+if(!LG||!Array.isArray(LG.entries))LG={v:1,entries:[]};
+const lsave=()=>{try{localStorage.setItem(LKEY,JSON.stringify(LG))}catch(e){toast('Couldn\'t save on this device: storage is full or blocked',false)}};
+let persistAsked=false;
+const persistOnce=()=>{if(!persistAsked&&navigator.storage&&navigator.storage.persist){persistAsked=true;navigator.storage.persist().catch(()=>{})}};
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const other=w=>w==='a'?'b':'a';
+const live=()=>LG.entries.filter(e=>!e.deleted);
+const METHOD={items:'by receipt items',equal:'split equally',exact:'by amounts',percent:'by percent',shares:'by shares'};
+const efmt=n=>{try{return new Intl.NumberFormat(undefined,{style:'currency',currency:'EUR'}).format(n)}catch(e){return (+n).toFixed(2)}};
+function savedEntry(){const id=S.receipt.savedId;return id?LG.entries.find(e=>e.id===id&&!e.deleted):null}
+// positive: b owes a; negative: a owes b
+function balance(){let x=0;for(const e of live()){if(e.type==='payment')x+=e.from==='a'?e.amount:-e.amount;else x+=e.paidBy==='a'?e.owe.b:-e.owe.a}return r2(x)}
+
+function entHTML(e){
+  const d=new Date(e.date+'T12:00'),day=String(d.getDate()).padStart(2,'0'),mon=d.toLocaleDateString(undefined,{month:'short'});
+  let t,sub,eff;
+  if(e.type==='payment'){t=`${nm(e.from)} paid ${nm(other(e.from))}`;sub='Settle up';eff=`<span class="ef ${e.from}"><small>paid</small><b>${esc(efmt(e.amount))}</b></span>`}
+  else{const o=other(e.paidBy),v=e.owe[o];t=e.desc;sub=`${nm(e.paidBy)} paid ${efmt(e.amount)} · ${METHOD[e.method]||''}`;
+    eff=v>0?`<span class="ef ${e.paidBy}"><small>${esc(nm(o))} owes</small><b>${esc(efmt(v))}</b></span>`:'<span class="ef"><small>not shared</small></span>'}
+  return `<li><button type="button" class="ent${e.type==='payment'?' pay':''}" data-id="${esc(e.id)}"><span class="dt"><b>${day}</b>${esc(mon)}</span><span class="ds"><b>${esc(t)}</b><small>${esc(sub)}</small></span>${eff}</button></li>`;
+}
+function renderLedger(){
+  const b=balance(),abs=Math.abs(b),cred=b>0?'a':'b',debt=other(cred),settled=abs<.005,L=live();
+  $('#balL').textContent=settled?'All settled up':`${nm(debt)} owes ${nm(cred)}`;
+  $('#balV').textContent=efmt(settled?0:abs);$('#balV').className=settled?'':cred;
+  const ex=L.filter(e=>e.type==='expense');
+  $('#balS').textContent=L.length?`${ex.length} expense${ex.length===1?'':'s'} and ${L.length-ex.length} payment${L.length-ex.length===1?'':'s'} on this device`:'No expenses yet. Save a receipt from the other tab, or add one by hand.';
+  $('#settle').disabled=settled;
+  $('#navBal').textContent=settled?'':efmt(abs);
+  const groups=new Map();
+  for(const e of L.sort((x,y)=>y.date.localeCompare(x.date)||(y.created||0)-(x.created||0))){const k=e.date.slice(0,7);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(e)}
+  $('#months').innerHTML=[...groups].map(([k,es])=>{
+    const xs=es.filter(e=>e.type==='expense'),tot=xs.reduce((s,e)=>s+e.amount,0),pa=xs.filter(e=>e.paidBy==='a').reduce((s,e)=>s+e.amount,0);
+    const name=new Date(k+'-01T12:00').toLocaleDateString(undefined,{month:'long',year:'numeric'});
+    return `<section class="mon"><div class="mh"><h2>${esc(name)}</h2><small>Spent ${esc(efmt(tot))} · ${esc(nm('a'))} paid ${esc(efmt(pa))} · ${esc(nm('b'))} paid ${esc(efmt(tot-pa))}</small></div><ul class="ents">${es.map(entHTML).join('')}</ul></section>`;
+  }).join('');
+}
+
+// ----- the expense / payment form -----
+let ED=null;
+const edDlg=$('#ed');
+function openEd(init){
+  ED={mode:'expense',desc:'',amount:0,date:today(),paidBy:S.paidBy,method:'equal',val:{},...init};
+  ED.val={a:'',b:'',pa:50,sa:1,sb:1,...ED.val};
+  const pay=ED.mode==='payment';
+  $('#edH').textContent=pay?(ED.id?'Edit payment':'Settle up'):(ED.id?'Edit expense':'Add expense');
+  $('#edExp').hidden=$('#edExp2').hidden=pay;$('#edDirW').hidden=!pay;
+  $('#edD').value=ED.desc;$('#edA').value=ED.amount?fnum(ED.amount):'';$('#edT').value=ED.date;
+  $('#edDel').hidden=!ED.id;
+  edButtons();edMethod();edPreview();
+  edDlg.showModal();
+  if(!pay&&!ED.id&&!ED.fromReceipt)$('#edD').focus();
+}
+function edButtons(){
+  for(const b of document.querySelectorAll('#edP button')){b.textContent=nm(b.dataset.p);b.setAttribute('aria-pressed',ED.paidBy===b.dataset.p)}
+  for(const b of document.querySelectorAll('#edDir button')){b.textContent=`${nm(b.dataset.d)} paid ${nm(other(b.dataset.d))}`;b.setAttribute('aria-pressed',ED.from===b.dataset.d)}
+  for(const b of document.querySelectorAll('#edM button')){b.hidden=b.dataset.m==='items'&&!ED.itemsOwe;b.setAttribute('aria-pressed',ED.method===b.dataset.m)}
+}
+// the inputs under "Split" depend on the method; drawn only when the method changes, so typing keeps focus
+function edMethod(){
+  const v=ED.val,m=ED.method,inp=(k,who,label,mode)=>`<label class="fld f${who}"><span>${esc(label)}</span><input data-v="${k}" inputmode="${mode}" value="${esc(v[k])}" autocomplete="off"></label>`;
+  $('#edX').innerHTML=m==='exact'?`<div class="two">${inp('a','a',nm('a')+' pays','decimal')}${inp('b','b',nm('b')+' pays','decimal')}</div>`
+    :m==='percent'?`<div class="two">${inp('pa','a',nm('a')+' %','decimal')}${inp('pb','b',nm('b')+' %','decimal')}</div>`
+    :m==='shares'?`<div class="two">${inp('sa','a',nm('a')+' shares','decimal')}${inp('sb','b',nm('b')+' shares','decimal')}</div>`
+    :`<p class="note">${m==='items'?'Each person pays for the receipt items assigned to them, and half of the shared ones.':'Each pays half.'}</p>`;
+  if(m==='percent'){const p=$('#edX [data-v=pb]');if(p)p.value=fnum(100-pnum(v.pa)).replace(/[.,]00$/,'')}
+  $('#edA').disabled=m==='items';
+  const box=$('#edItems');box.hidden=!(m==='items'&&ED.items&&ED.items.length);
+  if(!box.hidden)box.querySelector('ul').innerHTML=ED.items.map(i=>`<li><span>${esc(i.label)}</span><span class="${i.who==='s'?'':i.who}">${esc(i.who==='s'?'shared':nm(i.who))} · ${esc(fnum(i.price))}</span></li>`).join('');
+}
+function edCalc(){
+  const T=r2(ED.amount),v=ED.val;
+  if(!(T>0))return {err:'Enter the amount.'};
+  let a;
+  if(ED.method==='items'){const s=ED.itemsOwe.a+ED.itemsOwe.b;a=s?r2(T*ED.itemsOwe.a/s):0}
+  else if(ED.method==='exact'){const A=pnum(v.a),B=pnum(v.b);if(Math.abs(A+B-T)>.004)return {err:`The two amounts add up to ${efmt(A+B)}, not ${efmt(T)}.`};if(A<0||B<0)return {err:'Amounts can\'t be negative.'};a=A}
+  else if(ED.method==='percent'){const p=pnum(v.pa);if(p<0||p>100)return {err:'Use a percentage from 0 to 100.'};a=r2(T*p/100)}
+  else if(ED.method==='shares'){const x=pnum(v.sa),y=pnum(v.sb);if(x<0||y<0||x+y<=0)return {err:'Give at least one share.'};a=r2(T*x/(x+y))}
+  else a=r2(T/2);
+  return {owe:{a,b:r2(T-a)}};
+}
+function edPreview(){
+  const R=$('#edR');let bad=false,html;
+  if(ED.mode==='payment'){
+    const ok=ED.amount>0,to=other(ED.from);bad=!ok;
+    let after=balance();if(ED.id){const old=LG.entries.find(e=>e.id===ED.id);if(old)after-=old.from==='a'?old.amount:-old.amount}
+    after=r2(after+(ED.from==='a'?1:-1)*(ok?ED.amount:0));
+    html=ok?`<b>${esc(nm(ED.from))} pays ${esc(nm(to))} ${esc(efmt(ED.amount))}</b>${Math.abs(after)<.005?'Afterwards you\'re all settled up.':`Afterwards ${esc(nm(after>0?'b':'a'))} owes ${esc(nm(after>0?'a':'b'))} ${esc(efmt(Math.abs(after)))}.`}`:'Enter the amount.';
+  }else{
+    const c=edCalc();bad=!!c.err;
+    if(bad)html=esc(c.err);
+    else{const o=other(ED.paidBy);html=`<b>${esc(nm('a'))} ${esc(efmt(c.owe.a))} · ${esc(nm('b'))} ${esc(efmt(c.owe.b))}</b>${c.owe[o]>0?`${esc(nm(o))} owes ${esc(nm(ED.paidBy))} ${esc(efmt(c.owe[o]))} for this.`:'Nobody owes anything for this.'}`}
+  }
+  R.innerHTML=html;R.className=bad?'bad':'';$('#edS').disabled=bad;
+}
+$('#edD').oninput=e=>{ED.desc=e.target.value};
+$('#edT').onchange=e=>{ED.date=/^\d{4}-\d\d-\d\d$/.test(e.target.value)?e.target.value:today()};
+$('#edA').oninput=e=>{ED.amount=pnum(e.target.value);if(ED.method==='exact'&&ED.val.a!==''){ED.val.b=fnum(r2(ED.amount-pnum(ED.val.a)));const i=$('#edX [data-v=b]');if(i)i.value=ED.val.b}edPreview()};
+$('#edA').onchange=e=>{if(e.target.value)e.target.value=fnum(ED.amount)};
+$('#edP').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;ED.paidBy=b.dataset.p;edButtons();edPreview()};
+$('#edDir').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;ED.from=b.dataset.d;edButtons();edPreview()};
+$('#edM').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;ED.method=b.dataset.m;
+  if(b.dataset.m==='exact'&&ED.val.a===''){const h=r2(ED.amount/2);ED.val.a=fnum(h);ED.val.b=fnum(r2(ED.amount-h))}
+  if(b.dataset.m==='items'&&ED.receiptTotal)ED.amount=ED.receiptTotal,$('#edA').value=fnum(ED.amount);
+  edButtons();edMethod();edPreview()};
+// typing one side fills in the other: amounts and percentages always add up
+$('#edX').oninput=e=>{const k=e.target.dataset.v;if(!k)return;const v=ED.val;v[k]=e.target.value;
+  const set=(key,val)=>{v[key]=val;const i=$(`#edX [data-v=${key}]`);if(i)i.value=val};
+  if(k==='a')set('b',fnum(r2(ED.amount-pnum(v.a))));else if(k==='b')set('a',fnum(r2(ED.amount-pnum(v.b))));
+  else if(k==='pa')set('pb',String(r2(100-pnum(v.pa))));else if(k==='pb')v.pa=String(r2(100-pnum(v.pb))),set('pa',v.pa);
+  edPreview()};
+$('#edF').addEventListener('submit',e=>e.preventDefault());
+$('#edC').onclick=()=>edDlg.close();
+$('#edF').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();if(!$('#edS').disabled)$('#edS').click()}});
+$('#edS').onclick=()=>{
+  const now=Date.now();let rec;
+  if(ED.mode==='payment'){if(!(ED.amount>0))return;rec={type:'payment',amount:r2(ED.amount),date:ED.date,from:ED.from}}
+  else{const c=edCalc();if(c.err)return;
+    rec={type:'expense',desc:ED.desc.trim()||'Expense',amount:r2(ED.amount),date:ED.date,paidBy:ED.paidBy,method:ED.method,owe:c.owe,
+      val:{a:pnum(ED.val.a),b:pnum(ED.val.b),pa:pnum(ED.val.pa),sa:pnum(ED.val.sa),sb:pnum(ED.val.sb)}};
+    if(ED.items){rec.items=ED.items;rec.itemsOwe=ED.itemsOwe}}
+  let e=ED.id&&LG.entries.find(x=>x.id===ED.id);
+  if(e)Object.assign(e,rec,{updated:now});else{e={id:uid()+uid(),created:now,updated:now,...rec};LG.entries.push(e)}
+  lsave();persistOnce();edDlg.close();renderLedger();
+  if(ED.fromReceipt){S.receipt.savedId=e.id;save();renderTotals();toast(ED.id?'Saved expense updated':'Added to expenses',()=>{location.hash='expenses'},'View')}
+  else toast(rec.type==='payment'?'Payment recorded':ED.id?'Expense updated':'Expense added',false);
+};
+$('#edDel').onclick=()=>{const e=LG.entries.find(x=>x.id===ED.id);if(!e)return;
+  e.deleted=true;e.updated=Date.now();lsave();edDlg.close();renderLedger();renderTotals();
+  toast(`Deleted ${e.type==='payment'?'payment':e.desc}`,()=>{e.deleted=false;e.updated=Date.now();lsave();renderLedger();renderTotals()})};
+edDlg.addEventListener('click',e=>{if(e.target===edDlg)edDlg.close()});
+
+function receiptDraft(){
+  const c=calc(),R=S.receipt;
+  return {desc:R.store||'Receipt',amount:c.total,receiptTotal:c.total,date:R.date||today(),paidBy:S.paidBy,method:'items',fromReceipt:true,
+    items:R.items.map(i=>({label:i.label||i.name||'Item',price:r2(i.price-(S.savings?i.discount:0)),who:i.who})),itemsOwe:{a:c.a,b:c.b}};
+}
+$('#saveExp').onclick=()=>{const d=receiptDraft(),ex=savedEntry();
+  if(!ex)return openEd(d);
+  openEd({...d,id:ex.id,desc:ex.desc,date:ex.date,method:ex.method,val:ex.method==='items'?{}:{...ex.val},amount:ex.method==='items'?d.amount:d.amount})};
+$('#newExp').onclick=()=>openEd({});
+$('#settle').onclick=()=>{const b=balance();openEd({mode:'payment',amount:Math.abs(b),from:b>0?'b':'a'})};
+$('#months').onclick=e=>{const b=e.target.closest('.ent');if(!b)return;const x=LG.entries.find(y=>y.id===b.dataset.id);if(!x)return;
+  if(x.type==='payment')openEd({mode:'payment',id:x.id,amount:x.amount,date:x.date,from:x.from});
+  else openEd({id:x.id,desc:x.desc,amount:x.amount,date:x.date,paidBy:x.paidBy,method:x.method,items:x.items,itemsOwe:x.itemsOwe,receiptTotal:x.itemsOwe&&r2(x.itemsOwe.a+x.itemsOwe.b),
+    val:{a:fnum(x.val&&x.val.a||x.owe.a),b:fnum(x.val&&x.val.b||x.owe.b),pa:x.val&&x.val.pa!=null?x.val.pa:50,sa:x.val&&x.val.sa||1,sb:x.val&&x.val.sb||1}})};
+
+// ----- backup, merge and spreadsheet -----
+async function giveFile(text,name,type){
+  const file=new File([text],name,{type});
+  try{if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}
+  catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+}
+$('#expB').onclick=()=>giveFile(JSON.stringify({app:'receipt-splitter',v:1,exported:new Date().toISOString(),names:S.names,entries:LG.entries}),`receipt-splitter-backup-${today()}.json`,'application/json');
+$('#csvB').onclick=()=>{
+  const q=v=>{let s=String(v);if(/^[=+\-@]/.test(s)&&isNaN(+s))s="'"+s;return `"${s.replace(/"/g,'""')}"`};
+  const rows=[['Date','Type','Description','Amount','Paid by','Split',`${nm('a')} share`,`${nm('b')} share`]];
+  for(const e of live().sort((x,y)=>x.date.localeCompare(y.date)))rows.push(e.type==='payment'?[e.date,'Payment',`${nm(e.from)} paid ${nm(other(e.from))}`,e.amount,nm(e.from),'','','']:[e.date,'Expense',e.desc,e.amount,nm(e.paidBy),METHOD[e.method]||'',e.owe.a,e.owe.b]);
+  giveFile('﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n'),`shared-expenses-${today()}.csv`,'text/csv');
+};
+$('#impB').onclick=()=>$('#impF').click();
+// every field of an imported entry is checked and rebuilt: a backup file is data from outside
+function cleanEntry(x){
+  if(!x||typeof x!=='object'||typeof x.id!=='string'||!x.id||x.id.length>40)return null;
+  const n=v=>{const k=+v;return isFinite(k)?r2(k):NaN};
+  if(!/^\d{4}-\d\d-\d\d$/.test(x.date))return null;
+  const base={id:x.id,date:x.date,amount:n(x.amount),created:+x.created||0,updated:+x.updated||0,deleted:!!x.deleted};
+  if(!(base.amount>=0))return null;
+  if(x.type==='payment')return ['a','b'].includes(x.from)?{...base,type:'payment',from:x.from}:null;
+  if(x.type!=='expense'||!['a','b'].includes(x.paidBy)||!x.owe)return null;
+  const owe={a:n(x.owe.a),b:n(x.owe.b)};if(!isFinite(owe.a)||!isFinite(owe.b))return null;
+  const e={...base,type:'expense',desc:String(x.desc||'Expense').slice(0,60),paidBy:x.paidBy,method:METHOD[x.method]?x.method:'exact',owe,val:{}};
+  if(x.val&&typeof x.val==='object')for(const k of ['a','b','pa','sa','sb'])if(isFinite(+x.val[k]))e.val[k]=+x.val[k];
+  if(Array.isArray(x.items))e.items=x.items.slice(0,400).map(i=>({label:String(i&&i.label||'Item').slice(0,120),price:n(i&&i.price)||0,who:['a','b','s'].includes(i&&i.who)?i.who:'s'}));
+  if(x.itemsOwe&&isFinite(+x.itemsOwe.a)&&isFinite(+x.itemsOwe.b))e.itemsOwe={a:+x.itemsOwe.a,b:+x.itemsOwe.b};
+  else if(e.method==='items')e.method='exact';
+  return e;
+}
+$('#impF').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const note=$('#lnote');let d;
+  try{d=JSON.parse(await f.text())}catch(err){d=null}
+  if(!d||d.app!=='receipt-splitter'||!Array.isArray(d.entries)){note.textContent='That file isn\'t a Receipt splitter backup.';return}
+  const byId=new Map(LG.entries.map(x=>[x.id,x]));let add=0,upd=0,skip=0;
+  for(const raw of d.entries){const x=cleanEntry(raw);if(!x){skip++;continue}const cur=byId.get(x.id);
+    if(!cur){LG.entries.push(x);byId.set(x.id,x);add++}else if(x.updated>(cur.updated||0)){for(const k of Object.keys(cur))delete cur[k];Object.assign(cur,x);upd++}}
+  let names='';const fn=d.names;
+  if(fn&&typeof fn.a==='string'&&typeof fn.b==='string'&&fn.a.trim()&&fn.b.trim()){
+    const A=fn.a.trim().slice(0,20),B=fn.b.trim().slice(0,20);
+    if(S.names.a==='Me'&&S.names.b==='Partner'){S.names={a:A,b:B};save();$('#na').value=A;$('#nb').value=B}
+    else if(A!==S.names.a||B!==S.names.b)names=` The file calls the two people ${A} and ${B}; they were matched to ${S.names.a} and ${S.names.b}, in that order.`}
+  lsave();persistOnce();renderAll();renderLedger();
+  note.textContent=`Imported ${add} new and ${upd} updated entr${add+upd===1?'y':'ies'}${skip?`, skipped ${skip} unreadable`:''}.${names}`;
+};
+
+// ----- views -----
+function route(){
+  const led=location.hash==='#expenses';
+  $('#split').hidden=led;$('#ledger').hidden=!led;$('#mini').hidden=led;
+  for(const a of document.querySelectorAll('.tabs a'))if((a.dataset.v==='ledger')===led)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  renderLedger();
+}
+addEventListener('hashchange',route);
 
 // ---------- theme picker ----------
 const TH=window.RSTheme;
@@ -612,6 +908,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
 }else off.textContent=location.protocol==='file:'?'Opened as a file, so some parts may not work. Open it from its web address to install it.':'';
 
 renderAll();
+route();
 }
 </script>
 </body>
