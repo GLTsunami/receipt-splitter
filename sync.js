@@ -11,6 +11,8 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 import { firebaseConfig } from './firebase-config.js';
 
 const A = window.RSApp;
+// every status update also carries the account's photo and name, for the avatar
+const send = o => A.sync({ ...o, ...(user && o.state !== 'signedout' ? { photo: user.photoURL || '', display: user.displayName || '' } : {}) });
 const INVITE = 'receipt-splitter-invite', HOUSE = 'receipt-splitter-household:';
 const store = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } },
   set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} }, del: k => { try { localStorage.removeItem(k) } catch (e) {} } };
@@ -49,23 +51,23 @@ function errText(e) {
 function status(extra) {
   if (!user) return;
   if (!hid) return;
-  A.sync({ state: 'on', who: who(), members, me, online: online(), pending: !!(meta && meta.hasPendingWrites),
+  send({ state: 'on', who: who(), members, me, online: online(), pending: !!(meta && meta.hasPendingWrites),
     fromCache: !meta || meta.fromCache, ...extra });
 }
 
 function stop() { unsub.forEach(f => f()); unsub = []; hid = null; members = 0; me = null; meta = null; reconciled = false; }
 
 async function findHousehold() {
-  A.sync({ state: 'loading', who: who() });
+  send({ state: 'loading', who: who() });
   let h = store.get(HOUSE + user.uid);
   if (!h) {
     try { const s = await getDoc(doc(db, 'users', user.uid)); if (s.exists()) h = s.data().household; }
-    catch (e) { if (!online()) return A.sync({ state: 'needonline', who: who() }); return A.sync({ state: 'nohousehold', who: who(), error: errText(e) }); }
+    catch (e) { if (!online()) return send({ state: 'needonline', who: who() }); return send({ state: 'nohousehold', who: who(), error: errText(e) }); }
   }
   const code = store.get(INVITE);
   if (code && !h) return join(code);
   if (code) { store.del(INVITE); if (code !== h) A.toast('You already share a list, so the invite link was ignored.'); }
-  if (!h) return A.sync({ state: 'nohousehold', who: who() });
+  if (!h) return send({ state: 'nohousehold', who: who() });
   use(h);
 }
 
@@ -102,21 +104,21 @@ function pushLocal(remote) {
 }
 
 async function create(names) {
-  if (!online()) return A.sync({ state: 'nohousehold', who: who(), error: 'You need internet to start a shared list.' });
-  A.sync({ state: 'loading', who: who() });
+  if (!online()) return send({ state: 'nohousehold', who: who(), error: 'You need internet to start a shared list.' });
+  send({ state: 'loading', who: who() });
   try {
     const ref = doc(collection(db, 'households'));
     await setDoc(ref, { members: [user.uid], names: names || A.names(), created: Date.now() });
     await setDoc(doc(db, 'users', user.uid), { household: ref.id });
     use(ref.id);
-  } catch (e) { A.sync({ state: 'nohousehold', who: who(), error: errText(e) }); }
+  } catch (e) { send({ state: 'nohousehold', who: who(), error: errText(e) }); }
 }
 
 async function join(code) {
   code = String(code || '').trim().replace(/^.*#join-/, '');
-  if (!/^[A-Za-z0-9]{10,40}$/.test(code)) return A.sync({ state: 'nohousehold', who: who(), error: 'That isn\'t an invite code.' });
-  if (!online()) return A.sync({ state: 'nohousehold', who: who(), error: 'You need internet to join a shared list.' });
-  A.sync({ state: 'loading', who: who() });
+  if (!/^[A-Za-z0-9]{10,40}$/.test(code)) return send({ state: 'nohousehold', who: who(), error: 'That isn\'t an invite code.' });
+  if (!online()) return send({ state: 'nohousehold', who: who(), error: 'You need internet to join a shared list.' });
+  send({ state: 'loading', who: who() });
   try {
     await updateDoc(doc(db, 'households', code), { members: arrayUnion(user.uid) });
     await setDoc(doc(db, 'users', user.uid), { household: code });
@@ -128,7 +130,7 @@ async function join(code) {
     A.toast('Joined the shared list');
   } catch (e) {
     store.del(INVITE);
-    A.sync({ state: 'nohousehold', who: who(), error: e && (e.code === 'permission-denied' || e.code === 'not-found')
+    send({ state: 'nohousehold', who: who(), error: e && (e.code === 'permission-denied' || e.code === 'not-found')
       ? 'That invite doesn\'t work: the code is wrong, or that list already has two people.' : errText(e) });
   }
 }
@@ -136,15 +138,15 @@ async function join(code) {
 async function signInWith(fn) {
   try { await fn(); }
   catch (e) { if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) return;
-    A.sync({ state: 'signedout', invite: !!store.get(INVITE), error: errText(e) }); }
+    send({ state: 'signedout', invite: !!store.get(INVITE), error: errText(e) }); }
 }
 
 window.RSSync = {
   google: () => signInWith(() => signInWithPopup(auth, new GoogleAuthProvider())),
   emailIn: (em, pw) => signInWith(() => signInWithEmailAndPassword(auth, em, pw)),
   emailUp: (em, pw) => signInWith(() => createUserWithEmailAndPassword(auth, em, pw)),
-  reset: async em => { try { await sendPasswordResetEmail(auth, em); A.sync({ state: 'signedout', note: `A reset link was sent to ${em}.` }); }
-    catch (e) { A.sync({ state: 'signedout', error: errText(e) }); } },
+  reset: async em => { try { await sendPasswordResetEmail(auth, em); send({ state: 'signedout', note: `A reset link was sent to ${em}.` }); }
+    catch (e) { send({ state: 'signedout', error: errText(e) }); } },
   signOut: async () => { stop(); await signOut(auth); },
   create, join,
   inviteLink: () => hid ? `${location.origin}${location.pathname}#join-${hid}` : '',
@@ -154,12 +156,12 @@ window.RSSync = {
 };
 
 if (!firebaseConfig || !firebaseConfig.apiKey) {
-  A.sync({ state: 'off' });
+  send({ state: 'off' });
 } else {
   const app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
-  onAuthStateChanged(auth, u => { stop(); user = u; if (!u) return A.sync({ state: 'signedout', invite: !!store.get(INVITE) }); findHousehold(); });
+  onAuthStateChanged(auth, u => { stop(); user = u; if (!u) return send({ state: 'signedout', invite: !!store.get(INVITE) }); findHousehold(); });
   addEventListener('online', () => status());
   addEventListener('offline', () => status());
 }
