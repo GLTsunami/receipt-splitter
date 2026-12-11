@@ -1013,7 +1013,13 @@ $('#treset').onclick=()=>setTheme({...TH.def});
 const off=$('#off');
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
   navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{off.textContent='Saved for offline use: works with no internet.'}).catch(()=>{off.textContent='Offline saving isn\'t available in this browser.'});
-  navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='updated')toast('App updated. Reload to use the new version.',false)});
+  // A new version finished downloading. Everything is saved as you go, so switch to it straight away
+  // unless something is in progress (a form open, a receipt being read); then offer a button.
+  navigator.serviceWorker.addEventListener('message',e=>{if(e.data!=='updated')return;
+    const busy=document.querySelector('dialog[open]')||$('#busy').classList.contains('on');
+    const last=+sessionStorage.getItem('rs-reloaded')||0;
+    if(!busy&&Date.now()-last>30000){sessionStorage.setItem('rs-reloaded',Date.now());location.reload()}
+    else toast('A new version of the app is ready.',()=>location.reload(),'Reload')});
 }else off.textContent=location.protocol==='file:'?'Opened as a file, so some parts may not work. Open it from its web address to install it.':'';
 
 renderAll();

@@ -1,6 +1,6 @@
 ﻿// Saves the whole app on the device so it works with no internet.
 // Bump VERSION whenever any file changes, so devices pick up the new copy.
-const VERSION = 'receipt-splitter-v6';
+const VERSION = 'receipt-splitter-v7';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'sync.js', 'firebase-config.js',
@@ -10,8 +10,10 @@ const FILES = [
   'vendor/tesseract-core-simd-lstm.wasm.js', 'vendor/por.traineddata.gz'
 ];
 
+// cache: 'reload' skips the browser's own HTTP cache, so a new version never saves stale copies
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {

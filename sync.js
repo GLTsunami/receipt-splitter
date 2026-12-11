@@ -32,7 +32,7 @@ function errText(e) {
     'auth/invalid-credential': 'Wrong email or password.', 'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'No account with that email. Use "Create account".',
     'auth/invalid-email': 'That email address doesn\'t look right.', 'auth/email-already-in-use': 'That email already has an account: use "Sign in".',
     'auth/weak-password': 'Use a password of at least 6 characters.', 'auth/missing-password': 'Enter a password.',
-    'auth/popup-blocked': 'The sign-in window was blocked. Allow pop-ups, or use email instead.',
+    'auth/popup-blocked': 'The browser blocked the Google sign-in window. Tap "Continue with Google" again; if it\'s still blocked, allow pop-ups for this site, or use email instead.',
     'auth/operation-not-supported-in-this-environment': 'Google sign-in doesn\'t work in this app window. Use email instead.',
     'auth/network-request-failed': 'No internet connection. Sign in once you\'re online.',
     'auth/unauthorized-domain': 'This web address isn\'t allowed yet: add it under Firebase → Authentication → Settings → Authorized domains.',
