@@ -12,6 +12,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Splitter">
+<!-- Firebase's files import each other by their Google address; this points them at the copies in vendor/ so the app starts offline -->
+<script type="importmap">{"imports":{
+"https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js":"./vendor/firebase/firebase-app.js",
+"https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js":"./vendor/firebase/firebase-auth.js",
+"https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js":"./vendor/firebase/firebase-firestore.js"}}</script>
 <script>
 // Theme engine: runs before the page draws, so the saved theme shows with no flash.
 (()=>{
@@ -164,6 +169,19 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.5)}
 #edItems ul{list-style:none;padding:0;margin:6px 0 0;max-height:180px;overflow:auto}
 #edItems li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dotted var(--line)}
 #edItems .a{color:var(--a)}#edItems .b{color:var(--b)}
+.sync{border:1px solid var(--line);border-radius:calc(var(--r,8px)*1.5);padding:14px 16px;margin-bottom:24px;background:var(--soft)}
+.sync h2{font-size:19px}
+.sync p{margin:6px 0}
+.sync .row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:10px}
+.sync .row input{flex:1 1 180px;border:1px solid var(--line);border-radius:var(--r,8px);background:var(--bg);padding:9px 12px;font-size:16px;min-height:44px}
+.sync details{margin-top:10px}
+.sync summary{cursor:pointer;min-height:36px;color:var(--mute)}
+.sync .line{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:15px}
+.sync .line a,.sync .link{color:var(--mute);font-size:14px;background:none;border:0;padding:6px 0;text-decoration:underline;cursor:pointer}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#2e9d5b;margin-right:6px;vertical-align:1px}
+.dot.off{background:var(--warn)}.dot.busy{background:var(--mute)}
+.code{font-family:ui-monospace,Consolas,monospace;font-size:15px;word-break:break-all;background:var(--bg);border:1px solid var(--line);padding:6px 10px;border-radius:var(--r,8px)}
+.sync .err{color:var(--b);font-weight:600}
 .th{padding:16px 20px 20px;border-top:6px solid var(--ink)}
 .thhead{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;margin-top:12px}
@@ -275,6 +293,7 @@ label.opt small{display:block;color:var(--mute);font-size:13px}
 </aside>
 </main>
 <main id="ledger" hidden>
+  <section id="sync" class="sync" hidden aria-live="polite"></section>
   <section class="bal" aria-live="polite">
     <p id="balL"></p>
     <b id="balV"></b>
@@ -284,7 +303,7 @@ label.opt small{display:block;color:var(--mute);font-size:13px}
   <div id="months"></div>
   <section class="data">
     <h3>Backup and sharing</h3>
-    <p class="note">Expenses are saved on this device only. Export a backup now and then to keep them safe. To share with the other phone, send the backup file and import it there: importing merges both lists, so you can each add expenses and swap files. Use the same two names, in the same order, on both phones.</p>
+    <p class="note">Without signing in, expenses are saved on this device only. Export a backup now and then to keep them safe. To share with the other phone, send the backup file and import it there: importing merges both lists, so you can each add expenses and swap files. Use the same two names, in the same order, on both phones.</p>
     <div class="tools"><button class="ghost" id="expB" type="button">Export backup</button><button class="ghost" id="impB" type="button">Import backup</button><button class="ghost" id="csvB" type="button">Download spreadsheet (CSV)</button></div>
     <input type="file" id="impF" accept=".json,application/json" hidden>
     <p class="note" id="lnote" role="status"></p>
@@ -643,7 +662,7 @@ $('#basis').onchange=e=>{if(e.target.name!=='basis')return;S.basis=e.target.valu
 $('#sav').onchange=e=>{S.savings=e.target.checked;save();renderAll()};
 $('#pct').oninput=e=>{S.pct=+e.target.value;save();renderTotals()};
 $('#adjs').onchange=e=>{const i=e.target.dataset.adj;if(i==null)return;snap();S.receipt.adjustments[i].on=e.target.checked;save();renderTotals()};
-for(const w of ['a','b']){const el=$('#n'+w);el.value=S.names[w];el.oninput=()=>{S.names[w]=el.value.trim()||(w==='a'?'Me':'Partner');save();renderTotals();for(const x of document.querySelectorAll(`#list [data-w=${w}]`))x.textContent=nm(w);if(!$('#ledger').hidden)renderLedger()}}
+for(const w of ['a','b']){const el=$('#n'+w);el.value=S.names[w];el.oninput=()=>{S.names[w]=el.value.trim()||(w==='a'?'Me':'Partner');save();renderTotals();for(const x of document.querySelectorAll(`#list [data-w=${w}]`))x.textContent=nm(w);if(!$('#ledger').hidden)renderLedger();if(synced())RSSync.setNames({...S.names})}}
 
 // ---------- expenses: the built-in Splitwise ----------
 // An entry is an expense {paidBy, amount, owe:{a,b}} or a payment {from, amount}. Deleting keeps a
@@ -676,7 +695,7 @@ function renderLedger(){
   $('#balL').textContent=settled?'All settled up':`${nm(debt)} owes ${nm(cred)}`;
   $('#balV').textContent=efmt(settled?0:abs);$('#balV').className=settled?'':cred;
   const ex=L.filter(e=>e.type==='expense');
-  $('#balS').textContent=L.length?`${ex.length} expense${ex.length===1?'':'s'} and ${L.length-ex.length} payment${L.length-ex.length===1?'':'s'} on this device`:'No expenses yet. Save a receipt from the other tab, or add one by hand.';
+  $('#balS').textContent=L.length?`${ex.length} expense${ex.length===1?'':'s'} and ${L.length-ex.length} payment${L.length-ex.length===1?'':'s'} ${synced()?'in your shared list':'on this device'}`:'No expenses yet. Save a receipt from the other tab, or add one by hand.';
   $('#settle').disabled=settled;
   $('#navBal').textContent=settled?'':efmt(abs);
   const groups=new Map();
@@ -692,7 +711,7 @@ function renderLedger(){
 let ED=null;
 const edDlg=$('#ed');
 function openEd(init){
-  ED={mode:'expense',desc:'',amount:0,date:today(),paidBy:S.paidBy,method:'equal',val:{},...init};
+  ED={mode:'expense',desc:'',amount:0,date:today(),paidBy:synced()&&SYNC.me||S.paidBy,method:'equal',val:{},...init};
   ED.val={a:'',b:'',pa:50,sa:1,sb:1,...ED.val};
   const pay=ED.mode==='payment';
   $('#edH').textContent=pay?(ED.id?'Edit payment':'Settle up'):(ED.id?'Edit expense':'Add expense');
@@ -773,13 +792,13 @@ $('#edS').onclick=()=>{
     if(ED.items){rec.items=ED.items;rec.itemsOwe=ED.itemsOwe}}
   let e=ED.id&&LG.entries.find(x=>x.id===ED.id);
   if(e)Object.assign(e,rec,{updated:now});else{e={id:uid()+uid(),created:now,updated:now,...rec};LG.entries.push(e)}
-  lsave();persistOnce();edDlg.close();renderLedger();
+  lsave();push(e);persistOnce();edDlg.close();renderLedger();
   if(ED.fromReceipt){S.receipt.savedId=e.id;save();renderTotals();toast(ED.id?'Saved expense updated':'Added to expenses',()=>{location.hash='expenses'},'View')}
   else toast(rec.type==='payment'?'Payment recorded':ED.id?'Expense updated':'Expense added',false);
 };
 $('#edDel').onclick=()=>{const e=LG.entries.find(x=>x.id===ED.id);if(!e)return;
-  e.deleted=true;e.updated=Date.now();lsave();edDlg.close();renderLedger();renderTotals();
-  toast(`Deleted ${e.type==='payment'?'payment':e.desc}`,()=>{e.deleted=false;e.updated=Date.now();lsave();renderLedger();renderTotals()})};
+  e.deleted=true;e.updated=Date.now();lsave();push(e);edDlg.close();renderLedger();renderTotals();
+  toast(`Deleted ${e.type==='payment'?'payment':e.desc}`,()=>{e.deleted=false;e.updated=Date.now();lsave();push(e);renderLedger();renderTotals()})};
 edDlg.addEventListener('click',e=>{if(e.target===edDlg)edDlg.close()});
 
 function receiptDraft(){
@@ -837,7 +856,7 @@ $('#impF').onchange=async e=>{
   if(!d||d.app!=='receipt-splitter'||!Array.isArray(d.entries)){note.textContent='That file isn\'t a Receipt splitter backup.';return}
   const byId=new Map(LG.entries.map(x=>[x.id,x]));let add=0,upd=0,skip=0;
   for(const raw of d.entries){const x=cleanEntry(raw);if(!x){skip++;continue}const cur=byId.get(x.id);
-    if(!cur){LG.entries.push(x);byId.set(x.id,x);add++}else if(x.updated>(cur.updated||0)){for(const k of Object.keys(cur))delete cur[k];Object.assign(cur,x);upd++}}
+    if(!cur){LG.entries.push(x);byId.set(x.id,x);push(x);add++}else if(x.updated>(cur.updated||0)){for(const k of Object.keys(cur))delete cur[k];Object.assign(cur,x);push(cur);upd++}}
   let names='';const fn=d.names;
   if(fn&&typeof fn.a==='string'&&typeof fn.b==='string'&&fn.a.trim()&&fn.b.trim()){
     const A=fn.a.trim().slice(0,20),B=fn.b.trim().slice(0,20);
@@ -845,6 +864,96 @@ $('#impF').onchange=async e=>{
     else if(A!==S.names.a||B!==S.names.b)names=` The file calls the two people ${A} and ${B}; they were matched to ${S.names.a} and ${S.names.b}, in that order.`}
   lsave();persistOnce();renderAll();renderLedger();
   note.textContent=`Imported ${add} new and ${upd} updated entr${add+upd===1?'y':'ies'}${skip?`, skipped ${skip} unreadable`:''}.${names}`;
+};
+
+// ----- online sync (sync.js talks to Firebase; this is the app's side) -----
+// The list on this device is always the one shown, so the app works the same offline. When signed in,
+// each change is also sent to the shared list, and changes from the other phone are merged in.
+let SYNC={state:'off'},syncKey='';
+const synced=()=>SYNC.state==='on'&&!!window.RSSync;
+const push=e=>{if(synced())RSSync.put(e)};
+function syncHTML(s){
+  const err=s.error?`<p class="err" role="alert">${esc(s.error)}</p>`:'',note=s.note?`<p>${esc(s.note)}</p>`:'';
+  const acct=s.who?`<div class="line"><span>Signed in as ${esc(s.who)}</span><button type="button" class="link" data-act="out">Sign out</button></div>`:'';
+  if(s.state==='signedout')return `<h2>${s.invite?'Your partner invited you to share expenses':'Keep expenses in sync on both phones'}</h2>
+    <p>${s.invite?'Sign in to join the shared list.':'Sign in and you both see the same list, updated live. Without internet it keeps working, and changes sync when you\'re back online.'}</p>${err}${note}
+    <div class="row"><button type="button" class="btn" data-act="google">Continue with Google</button></div>
+    <details><summary>Use email and password instead</summary>
+      <div class="row"><input data-k="em" type="email" autocomplete="username" placeholder="Email" aria-label="Email"><input data-k="pw" type="password" autocomplete="current-password" placeholder="Password, 6+ characters" aria-label="Password"></div>
+      <div class="row"><button type="button" class="btn" data-act="in">Sign in</button><button type="button" class="ghost" data-act="up">Create account</button><button type="button" class="link" data-act="reset">Forgot password?</button></div></details>`;
+  if(s.state==='loading')return `<p class="line"><span><span class="dot busy"></span>Connecting…</span></p>${acct}`;
+  if(s.state==='needonline')return `<p class="line"><span><span class="dot off"></span>Connect to the internet once to finish setting up sync.</span></p>${acct}`;
+  if(s.state==='nohousehold'){const dn=S.names.a==='Me'&&S.names.b==='Partner';
+    return `<h2>Start or join a shared list</h2>${err}
+    <p><b>Your partner invited you?</b> Paste their link or code.</p>
+    <div class="row"><input data-k="code" placeholder="Invite link or code" aria-label="Invite link or code" autocomplete="off"><button type="button" class="btn" data-act="join">Join</button></div>
+    <p><b>Starting it?</b> Enter both names, yours first, then send your partner the invite link.</p>
+    <div class="row"><input data-k="na" maxlength="20" placeholder="Your name" aria-label="Your name" value="${dn?'':esc(S.names.a)}"><input data-k="nb" maxlength="20" placeholder="Partner's name" aria-label="Partner's name" value="${dn?'':esc(S.names.b)}"></div>
+    <div class="row"><button type="button" class="ghost" data-act="create">Start a shared list</button></div>${acct}`}
+  const inv=s.members<2?`<p><b>Invite ${esc(nm(s.me==='b'?'a':'b'))}:</b> send this link. Opening it and signing in joins this list; after that nobody else can.</p>
+    <div class="row"><span class="code">${esc(RSSync.inviteLink())}</span><button type="button" class="btn" data-act="share">Share link</button></div>`:'';
+  return `<div class="line"><span id="syncSt"></span></div>${err}${inv}${acct}`;
+}
+function renderSync(){
+  const box=$('#sync');box.hidden=SYNC.state==='off';if(box.hidden)return;
+  const key=JSON.stringify([SYNC.state,SYNC.members,SYNC.me,SYNC.error,SYNC.note,SYNC.who,SYNC.invite,S.names]);
+  if(key!==syncKey){syncKey=key;
+    const keep={};for(const i of box.querySelectorAll('input[data-k]'))keep[i.dataset.k]=i.value;const open=box.querySelector('details[open]');
+    box.innerHTML=syncHTML(SYNC);
+    for(const i of box.querySelectorAll('input[data-k]'))if(keep[i.dataset.k])i.value=keep[i.dataset.k];if(open&&box.querySelector('details'))box.querySelector('details').open=true}
+  const st=$('#syncSt');if(!st)return;
+  const [c,t]=!SYNC.online?['off',`Offline. ${SYNC.pending?'Your changes are kept on this phone and will sync':'Changes will sync'} when you're back online.`]
+    :SYNC.pending?['busy','Syncing…']:SYNC.fromCache?['busy','Connecting…']:['','Synced with the shared list'];
+  st.innerHTML=`<span class="dot ${c}"></span>${esc(t)}`;
+}
+$('#sync').onclick=async e=>{const b=e.target.closest('[data-act]');if(!b||!window.RSSync)return;
+  const box=$('#sync'),val=k=>{const i=box.querySelector(`[data-k=${k}]`);return i?i.value.trim():''},fail=m=>window.RSApp.sync({...SYNC,error:m,note:''});
+  const a=b.dataset.act;
+  if(a==='google')RSSync.google();
+  else if(a==='in'||a==='up'||a==='reset'){const em=val('em'),pw=box.querySelector('[data-k=pw]').value;
+    if(!em)return fail('Enter your email.');if(a==='reset')return RSSync.reset(em);if(!pw)return fail('Enter a password.');
+    a==='in'?RSSync.emailIn(em,pw):RSSync.emailUp(em,pw)}
+  else if(a==='join'){if(!val('code'))return fail('Paste the invite link or code.');RSSync.join(val('code'))}
+  else if(a==='create'){const A=val('na'),B=val('nb');
+    if(!A||!B)return fail('Enter both names first.');if(A.toLowerCase()===B.toLowerCase())return fail('Use two different names.');
+    window.RSApp.setNames({a:A,b:B});RSSync.create({a:A.slice(0,20),b:B.slice(0,20)})}
+  else if(a==='share'){const url=RSSync.inviteLink(),text=`Join our shared expenses in Receipt splitter: ${url}`;
+    try{if(matchMedia('(pointer:coarse)').matches&&navigator.share){await navigator.share({title:'Receipt splitter',text,url});return}}catch(err){if(err&&err.name==='AbortError')return}
+    try{await navigator.clipboard.writeText(url);toast('Invite link copied',false)}catch(err){toast('Copy the link shown above',false)}}
+  else if(a==='out'){
+    if(SYNC.pending&&!confirm('Some changes haven\'t reached the shared list yet, because there\'s no internet. If you sign out now they\'ll be lost. Sign out anyway?'))return;
+    await RSSync.signOut();
+    // the shared list stays online; this device's copy of it goes
+    LG={v:1,entries:[]};lsave();renderLedger();renderTotals();toast('Signed out. The shared list is still there when you sign in again.',false)}
+};
+window.RSApp={
+  sync(s){SYNC=s;renderSync();renderLedger()},
+  toast:m=>toast(m,false),
+  names:()=>({...S.names}),
+  setNames(n){if(!n||typeof n.a!=='string'||typeof n.b!=='string'||!n.a.trim()||!n.b.trim())return;
+    const a=n.a.trim().slice(0,20),b=n.b.trim().slice(0,20);if(a===S.names.a&&b===S.names.b)return;
+    S.names={a,b};save();$('#na').value=a;$('#nb').value=b;renderAll();renderLedger();renderSync()},
+  // the list on this device belongs to one shared list; a different one replaces it rather than mixing
+  attach(h){if(LG.hid&&LG.hid!==h)LG={v:1,entries:[]};LG.hid=h;lsave()},
+  entries:()=>LG.entries,
+  // A partner joining with expenses already on their phone: there "a" is themselves (the first name),
+  // but in the shared list they are "b". Swap unless their names are already in the list's order.
+  joining(names){
+    const same=names&&String(names.a).toLowerCase()===S.names.a.toLowerCase()&&String(names.b).toLowerCase()===S.names.b.toLowerCase();
+    const n=live().length;
+    if(!same){const sw=w=>w==='a'?'b':w==='b'?'a':w;
+      for(const e of LG.entries){if(e.type==='payment')e.from=sw(e.from);else{e.paidBy=sw(e.paidBy);e.owe={a:e.owe.b,b:e.owe.a};
+        if(e.val)e.val={a:e.val.b,b:e.val.a,pa:e.val.pa!=null?r2(100-e.val.pa):50,sa:e.val.sb,sb:e.val.sa};
+        if(e.itemsOwe)e.itemsOwe={a:e.itemsOwe.b,b:e.itemsOwe.a};if(e.items)for(const i of e.items)i.who=sw(i.who)}e.updated=Date.now()}
+      S.paidBy=sw(S.paidBy);for(const i of S.receipt.items||[])i.who=sw(i.who);save()}
+    lsave();if(names)this.setNames(names);
+    if(n)toast(`Added the ${n} entr${n===1?'y':'ies'} from this phone to the shared list`,false)},
+  applyRemote(list){
+    const byId=new Map(LG.entries.map(x=>[x.id,x]));let ch=false;
+    for(const raw of list){const x=cleanEntry(raw);if(!x)continue;const cur=byId.get(x.id);
+      if(!cur){LG.entries.push(x);byId.set(x.id,x);ch=true}
+      else if(x.updated>(cur.updated||0)){for(const k of Object.keys(cur))delete cur[k];Object.assign(cur,x);ch=true}}
+    if(ch){lsave();renderLedger();renderTotals()}}
 };
 
 // ----- views -----
@@ -911,5 +1020,6 @@ renderAll();
 route();
 }
 </script>
+<script type="module" src="sync.js"></script>
 </body>
 </html>

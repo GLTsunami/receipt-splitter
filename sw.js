@@ -1,8 +1,10 @@
 ﻿// Saves the whole app on the device so it works with no internet.
 // Bump VERSION whenever any file changes, so devices pick up the new copy.
-const VERSION = 'receipt-splitter-v4';
+const VERSION = 'receipt-splitter-v5';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
+  'sync.js', 'firebase-config.js',
+  'vendor/firebase/firebase-app.js', 'vendor/firebase/firebase-auth.js', 'vendor/firebase/firebase-firestore.js',
   'vendor/pdf.min.js', 'vendor/pdf.worker.min.js',
   'vendor/tesseract.min.js', 'vendor/worker.min.js',
   'vendor/tesseract-core-simd-lstm.wasm.js', 'vendor/por.traineddata.gz'
@@ -21,8 +23,10 @@ self.addEventListener('activate', e => {
   })());
 });
 
+// Only the app's own files come from the cache. Sync and sign-in traffic to Google goes straight
+// to the network, untouched.
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request))
   );
