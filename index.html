@@ -1441,7 +1441,10 @@ function swEntries(P,ia,ib){
     const key=[r.date,r.desc,r.cost,va].join('|'),n=(seen.get(key)||0)+1;seen.set(key,n);
     const base={id:swId(key+'#'+n),created:now-k,updated:now,date:r.date,deleted:false};
     let e;
-    if(/^payment$/i.test(r.cat))e={...base,type:'payment',amount:Math.abs(va),from:va>0?'a':'b'};
+    // Splitwise payments, and debts paid back that were entered as an expense all on one side
+    // ("Pagamento dívida" for the whole amount): money passing between you, not spending
+    const repay=Math.abs(Math.abs(va)-r.cost)<.01&&/\b(pagamento|payment|paid back|reembolso|devolu|d[ií]vida|debt|settle)/i.test(r.desc);
+    if(/^payment$/i.test(r.cat)||repay)e={...base,type:'payment',amount:Math.abs(va),from:va>0?'a':'b'};
     else{const paidBy=va>0?'a':'b',owed=Math.abs(va);let amount=r.cost>0?r.cost:owed,own=r2(amount-owed);if(own<0){amount=owed;own=0}
       const owe=paidBy==='a'?{a:own,b:owed}:{a:owed,b:own};
       e={...base,type:'expense',desc:(r.desc||'Splitwise expense').slice(0,60),amount:r2(amount),paidBy,method:'exact',owe,val:{a:owe.a,b:owe.b}}}
