@@ -6,7 +6,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword,
   createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc,
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc,
   collection, onSnapshot, arrayUnion, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 
@@ -27,6 +27,11 @@ const who = () => (user && (user.email || user.displayName)) || '';
 const online = () => navigator.onLine;
 const clean = e => { const o = JSON.parse(JSON.stringify(e)); delete o.id; return o; };
 const entries = () => collection(db, 'households', hid, 'entries');
+// Receipt pictures sit apart from the entries and nothing listens to them: one is read only when
+// someone opens it, so they never slow down syncing the list.
+const pics = () => collection(db, 'households', hid, 'pics');
+const toB64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+const fromB64 = (s, type) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type }); };
 
 function errText(e) {
   const c = (e && e.code) || '';
@@ -151,6 +156,9 @@ window.RSSync = {
   create, join,
   inviteLink: () => hid ? `${location.origin}${location.pathname}#join-${hid}` : '',
   put: e => { if (hid) setDoc(doc(entries(), e.id), clean(e)).catch(err => status({ error: errText(err) })); },
+  putPic: async (id, blob) => { if (!hid) throw new Error('not shared'); await setDoc(doc(pics(), id), { data: await toB64(blob), type: blob.type, created: Date.now() }); },
+  getPic: async id => { if (!hid) return null; const s = await getDoc(doc(pics(), id)); if (!s.exists()) return null; const d = s.data(); return fromB64(d.data, d.type); },
+  delPic: async id => { if (hid) await deleteDoc(doc(pics(), id)); },
   setNames: names => { if (!hid) return; clearTimeout(namesTimer);
     namesTimer = setTimeout(() => updateDoc(doc(db, 'households', hid), { names }).catch(e => status({ error: errText(e) })), 800); }
 };

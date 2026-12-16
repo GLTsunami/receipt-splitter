@@ -420,7 +420,12 @@ label.opt small{display:block;color:var(--mute);font-size:13px}
 #over.on{display:grid}
 #zoom{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;z-index:10;overflow:auto;padding:24px;text-align:center}
 #zoom.on{display:block}
-#zoom img{max-width:min(560px,100%);background:#fff}
+#zoom img{max-width:min(720px,100%);background:#fff;border-radius:4px}
+#zoom .x{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:26px;line-height:1;cursor:pointer}
+.rpic{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;margin:2px 0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:border-color .15s}
+.rpic svg{width:18px;height:18px;flex:none;color:var(--acc)}
+.rpic:hover{border-color:var(--acc)}
+.rpic:disabled{opacity:.6;cursor:progress}
 #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:var(--r,8px);display:none;gap:14px;align-items:center;z-index:20;font-size:15px;max-width:92vw;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 #toast.on{display:flex}
 #toast button{background:transparent;border:0;color:inherit;text-decoration:underline;font-weight:700;min-height:36px}
@@ -604,7 +609,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
 </main>
 
 <main id="split" class="page" hidden>
-  <div class="phead"><h1>Split a receipt</h1></div>
+  <div class="phead"><h1>Split a receipt</h1><div class="acts"><button class="ghost" id="newExp2" type="button" title="An expense without a receipt: rent, a bill, a dinner">+ Add expense</button></div></div>
   <div class="splitgrid">
   <section>
     <div id="drop">
@@ -653,9 +658,9 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
   </aside>
   </div>
 </main>
-<div id="mini"><button type="button" id="mSum" aria-label="See how it is split"><span class="a" id="ma"></span><span class="b" id="mb"></span></button><button class="btn acc" id="mSave" type="button">Add expense</button></div>
+<div id="mini"><button type="button" id="mSum" aria-label="See how it is split"><span class="a" id="ma"></span><span class="b" id="mb"></span></button><button class="btn acc" id="mSave" type="button">Add to expenses</button></div>
 <div id="over">Drop the receipt</div>
-<div id="zoom" role="dialog" aria-label="Receipt preview"><img id="zimg" alt="Receipt"></div>
+<div id="zoom" role="dialog" aria-label="Receipt picture"><button type="button" class="x" aria-label="Close">×</button><img id="zimg" alt="Receipt"></div>
 
 <dialog id="menu" class="sheet" aria-label="Account and settings">
   <div class="th">
@@ -1085,7 +1090,7 @@ function rowHTML(it){
 
 function renderList(){
   const R=S.receipt;
-  document.body.classList.toggle('norc',!!R.none);
+  document.body.classList.toggle('norc',!!R.none);showThumb();
   $('#list').innerHTML=R.items.length?R.items.map(rowHTML).join(''):'<p class="empty">No items found yet. Add them by hand, or try a sharper photo.</p>';
   $('#store').innerHTML=esc(R.store||'Receipt')+(R.sample?'<span class="tag">Sample receipt</span>':'');
   const sv=savedEntry(),day=sv?sv.date:R.date;
@@ -1111,7 +1116,7 @@ function renderTotals(){
   const saved=savedEntry();
   $('#rmRc').textContent=saved?'Delete receipt':'Remove receipt';
   $('#saveExp').textContent=saved?'Update saved expense':'Add to expenses';$('#saveExp').disabled=$('#mSave').disabled=!(c.total>0);
-  $('#mSave').textContent=saved?'Update expense':'Add expense';
+  $('#mSave').textContent=saved?'Update expense':'Add to expenses';
   $('#saveN').textContent=saved?`Saved in expenses as "${saved.desc}". Changes here aren't copied over until you update it.`:`Records ${fmt(c.total)} paid by ${nm(payer)} in your shared expenses, split the way you choose.`;
   const ck=[];
   if(R.subtotal!=null){const ok=Math.abs(c.gross-R.subtotal)<.01;ck.push([(ok?'Items match the receipt subtotal':`Items add up to ${fmt(c.gross)}, receipt says ${fmt(R.subtotal)}. Check for a missed or misread line`)+(R.subGuess?' (worked out from the total)':''),fmt(R.subtotal),!ok])}
@@ -1226,7 +1231,101 @@ async function ocr(blobs){
   for(const b of blobs){ocrK++;busy(true,'Reading the text…',`Sharpening the image${ocrN>1?` (photo ${ocrK} of ${ocrN})`:''}`,undefined,1);const {data}=await ocrW.recognize(await prep(b));text+=data.text+'\n'}
   return text;
 }
-let prevURL=null;
+// ---------- receipt pictures ----------
+// A small grey picture of each receipt read (about 100 KB), so either of you can check a saved expense
+// against the real thing. Pictures live in this device's IndexedDB, never in the expense list, and in a
+// separate "pics" collection of the shared list that is only fetched when someone opens one. So the list
+// stays as quick as before. Tidying: pictures of deleted expenses and of expenses over a year old are
+// removed, and a phone keeps at most PIC_KEEP pictures that are safely in the shared list (older ones
+// come back from it on demand).
+const PIC_KEEP=30,PIC_MAX=160000,DAY=864e5;
+const PICS=(()=>{let p;
+  const open=()=>p||(p=new Promise((ok,no)=>{const r=indexedDB.open('receipt-splitter-pics',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>{p=null;no(r.error)}}));
+  const tx=async(mode,fn)=>{const db=await open();return new Promise((ok,no)=>{const t=db.transaction('p',mode),q=fn(t.objectStore('p'));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)})};
+  return {get:id=>tx('readonly',s=>s.get(id)),put:o=>tx('readwrite',s=>s.put(o)),del:id=>tx('readwrite',s=>s.delete(id)),all:()=>tx('readonly',s=>s.getAll())}})();
+// one tall picture of all the pages or photos, in grey, made smaller until it is under PIC_MAX
+async function makePic(blobs){
+  const bms=[];for(const b of blobs.slice(0,6)){try{bms.push(await createImageBitmap(b))}catch(e){}}
+  if(!bms.length)return null;
+  const W0=Math.min(820,Math.max(...bms.map(b=>b.width))),H0=bms.reduce((s,b)=>s+b.height*W0/b.width,0);
+  let k=Math.min(1,9000/H0),out=null;
+  for(let n=0;n<4&&!out;n++,k*=.8){
+    const w=Math.round(W0*k),h=Math.round(H0*k),cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,w,h);cx.filter='grayscale(1) contrast(1.15)';
+    let y=0;for(const b of bms){const bh=b.height*w/b.width;cx.drawImage(b,0,y,w,bh);y+=bh}
+    for(const q of [.6,.45,.32]){
+      let b=await new Promise(ok=>cv.toBlob(ok,'image/webp',q));
+      if(!b||b.type!=='image/webp')b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',q));   // Safari: no WebP
+      if(b&&b.size<=PIC_MAX){out=b;break}
+    }
+  }
+  for(const b of bms)b.close&&b.close();
+  return out;
+}
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
+// this device first, then the shared list
+async function loadPic(id,cloud=true){
+  let r=null;try{r=await PICS.get(id)}catch(e){}
+  if(r&&r.blob){r.used=Date.now();PICS.put(r).catch(()=>{});return r.blob}
+  if(!cloud||!synced()||!RSSync.getPic)return null;
+  const b=await withTimeout(RSSync.getPic(id),15000);
+  if(b)PICS.put({id,blob:b,created:Date.now(),used:Date.now(),up:true}).catch(()=>{});
+  return b;
+}
+let picWarned=false;
+async function upPic(id){
+  if(!synced()||!navigator.onLine||!RSSync.putPic)return false;
+  let r=null;try{r=await PICS.get(id)}catch(e){}
+  if(!r||!r.blob||r.up)return !!(r&&r.up);
+  try{await withTimeout(RSSync.putPic(id,r.blob),30000);r.up=true;await PICS.put(r);return true}
+  catch(e){if(e&&e.code==='permission-denied'&&!picWarned){picWarned=true;toast('Receipt pictures can\'t go to the shared list yet: the Firestore rules need publishing again (see firestore.rules).',false)}throw e}
+}
+let zoomURL=null;
+function zoomBlob(b){if(zoomURL)URL.revokeObjectURL(zoomURL);zoomURL=URL.createObjectURL(b);$('#zimg').src=zoomURL;$('#zoom').classList.add('on')}
+async function showPic(id,btn){
+  const t=btn&&btn.innerHTML;if(btn){btn.disabled=true;btn.textContent='Getting the receipt…'}
+  let b=null;try{b=await loadPic(id)}catch(e){}
+  if(btn){btn.disabled=false;btn.innerHTML=t}
+  if(b)return zoomBlob(b);
+  toast(!navigator.onLine?'This receipt\'s picture isn\'t on this phone yet. Try again when you\'re online.':!synced()?'This receipt\'s picture isn\'t on this device.':'This receipt\'s picture hasn\'t reached the shared list yet. It goes up from the phone that read it the next time that phone is online.',false);
+}
+// the picture beside the receipt on the Split page
+let thumbFor=null,thumbURL=null;
+async function showThumb(){
+  const k=S.receipt.pic||'';if(k===thumbFor)return;thumbFor=k;const t=$('#thumb');
+  if(!k){t.hidden=true;return}
+  let b=null;try{b=await loadPic(k)}catch(e){}
+  if(thumbFor!==k)return;
+  if(thumbURL)URL.revokeObjectURL(thumbURL);thumbURL=b?URL.createObjectURL(b):null;t.hidden=!b;if(b)t.src=thumbURL;
+}
+const PIC_GONE='receipt-splitter-pics-gone';
+let tidying=false;
+async function tidyPics(){
+  if(tidying)return;tidying=true;
+  try{
+    const recs=await PICS.all(),now=Date.now(),cut=new Date(now-365*DAY).toISOString().slice(0,10);
+    const used=new Map();for(const e of LG.entries)if(e.rc&&e.rc.pic)used.set(e.rc.pic,e);
+    const keep=new Set([S.receipt.pic,S.draft&&S.draft.R.pic].filter(Boolean));
+    // deleted (past the time to undo) or more than a year old
+    const expired=e=>(e.deleted&&now-(e.updated||0)>2*DAY)||e.date<cut;
+    // 1. send up pictures of saved expenses that haven't reached the shared list
+    for(const r of recs){const e=used.get(r.id);if(e&&!r.up&&!expired(e)){try{await upPic(r.id)}catch(err){break}}}
+    // 2. off this device: expired, receipts read but never saved (after 2 days), and beyond the PIC_KEEP most recently used that are safe in the shared list
+    const del=new Set();
+    for(const r of recs){if(keep.has(r.id))continue;const e=used.get(r.id);if(e?expired(e):now-r.created>2*DAY)del.add(r.id)}
+    recs.filter(r=>r.up&&!del.has(r.id)&&!keep.has(r.id)).sort((a,b)=>b.used-a.used).slice(PIC_KEEP).forEach(r=>del.add(r.id));
+    for(const id of del)await PICS.del(id).catch(()=>{});
+    // 3. out of the shared list: pictures of expired expenses, once each
+    if(synced()&&navigator.onLine&&RSSync.delPic){
+      let gone;try{gone=new Set(JSON.parse(localStorage.getItem(PIC_GONE))||[])}catch(e){gone=new Set()}
+      let n=0;for(const [id,e] of used)if(expired(e)&&!gone.has(id)&&n<50){n++;try{await withTimeout(RSSync.delPic(id),15000);gone.add(id)}catch(err){break}}
+      try{localStorage.setItem(PIC_GONE,JSON.stringify([...gone].slice(-800)))}catch(e){}
+    }
+  }catch(e){}
+  tidying=false;
+}
+setTimeout(tidyPics,6000);
+
 async function handle(files){
   files=[...files].filter(f=>/^image\//.test(f.type)||f.type==='application/pdf'||/\.pdf$/i.test(f.name));
   if(!files.length){showErr('That file type isn\'t supported. Use a photo (JPG, PNG, WebP) or a PDF.');return}
@@ -1237,14 +1336,15 @@ async function handle(files){
       if(/^image\//.test(f.type)){imgs.push(f);scans.push(f)}
       else{busy(true,'Opening the PDF…',f.name,undefined,0);const r=await readPdf(f);imgs.push(...r.imgs);if(r.text.replace(/\s/g,'').length>60)text+=r.text+'\n';else scans.push(...r.imgs)}
     }
-    if(prevURL)URL.revokeObjectURL(prevURL);prevURL=imgs[0]?URL.createObjectURL(imgs[0]):null;
     if(scans.length)text+=await ocr(scans);
     busy(true,'Finding the items…','Prices, discounts and the total',undefined,2);
     await new Promise(r=>setTimeout(r,60));     // let that step show before the work
     const R=parseReceipt(text);
     if(scans.length)fixDigits(R);
     snap();S.receipt=R;S.draft=null;rcOpen=rcScroll=true;save();busy(false);renderAll();
-    $('#thumb').hidden=!prevURL;if(prevURL)$('#thumb').src=prevURL;
+    // keep a small picture of it alongside (in the background: the items are already on screen)
+    makePic(imgs).then(async b=>{if(!b)return;const id='p'+uid()+uid();await PICS.put({id,blob:b,created:Date.now(),used:Date.now(),up:false});
+      R.pic=id;if(S.receipt===R){save();showThumb()}}).catch(()=>{});
     if(!R.items.length)showErr('No items could be read. Try a flatter, sharper photo in good light, or add the items by hand. You can see what was read under the list.');
     else{toast(`Read ${R.items.length} items${scans.length?'. Check prices against the photo':''}. Now tap whose each one is, then add it to expenses.`,false);
       $('#mSave').classList.remove('nudge');void $('#mSave').offsetWidth;$('#mSave').classList.add('nudge')}   // point at the save button below
@@ -1451,7 +1551,7 @@ function entHTML(e){
   if(QT.length&&items){const nt=norm(t+' '+sub);if(!QT.every(k=>nt.includes(k))){const hit=e.items.filter(i=>QT.some(k=>norm(i.label).includes(k))).map(i=>i.label);
     if(hit.length)subH=`${hit.length===1?'Item':'Items'}: ${hit.slice(0,2).map(hl).join(', ')}${hit.length>2?` and ${hit.length-2} more`:''}`}}
   return `<li><button type="button" class="ent${e.type==='payment'?' pay':''}" data-id="${esc(e.id)}"><span class="dt"><b>${day}</b>${esc(mon)}</span><span class="ds"><b>${hl(t)}</b><small>${subH}</small></span>${eff}</button>${items?`
-    <button type="button" class="rtog" data-t="${esc(e.id)}" aria-expanded="${!!open}" aria-controls="rc-${esc(e.id)}"><span class="chev" aria-hidden="true">›</span>${open?'Hide':'Show'} the ${items} item${items===1?'':'s'}</button>
+    <button type="button" class="rtog" data-t="${esc(e.id)}" aria-expanded="${!!open}" aria-controls="rc-${esc(e.id)}"><span class="chev" aria-hidden="true">›</span>${open?'Hide':'Show'} the ${items} item${items===1?'':'s'}${e.rc&&e.rc.pic?' and receipt':''}</button>
     <div class="rcp${open?' open':''}" id="rc-${esc(e.id)}"><div>${open?rcpHTML(e):''}</div></div>`:''}</li>`;
 }
 // the receipt behind an expense: who had which item, and how that adds up to each share
@@ -1462,7 +1562,8 @@ function rcpHTML(e){
   const head={a:nm('a'),b:nm('b'),s:`Shared · ${nm('a')} ${pct}% / ${nm('b')} ${100-pct}%`};
   const grp=w=>g[w].length?`<div class="rg ${w}"><div class="rgh"><b>${esc(head[w])}</b><span>${esc(efmt(sum(g[w])))}</span></div><ul>${g[w].map(i=>`<li><span>${esc(i.label)}</span><span>${esc(efmt(i.price))}</span></li>`).join('')}</ul></div>`:'';
   const items=sum(e.items),diff=Math.abs(items-e.amount)>.005;
-  return `${grp('a')}${grp('s')}${grp('b')}
+  const pic=e.rc&&e.rc.pic?`<button type="button" class="rpic" data-pic="${esc(e.rc.pic)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>See the original receipt</button>`:'';
+  return `${pic}${grp('a')}${grp('s')}${grp('b')}
     <div class="rgt">${diff?`<p>Items come to ${esc(efmt(items))}; the ${esc(efmt(e.amount))} paid is split in the same proportions.</p>`:''}
     <div><span>Paid by ${esc(nm(e.paidBy))}</span><b>${esc(efmt(e.amount))}</b></div>
     <div class="a"><span>${esc(nm('a'))}'s share</span><b>${esc(efmt(e.owe.a))}</b></div><div class="b"><span>${esc(nm('b'))}'s share</span><b>${esc(efmt(e.owe.b))}</b></div></div>
@@ -1617,11 +1718,15 @@ $('#edS').onclick=()=>{
   else{const c=edCalc();if(c.err)return;
     rec={type:'expense',desc:ED.desc.trim()||'Expense',amount:r2(ED.amount),date:ED.date,paidBy:ED.paidBy,method:ED.method,owe:c.owe,
       val:{a:pnum(ED.val.a),b:pnum(ED.val.b),pa:pnum(ED.val.pa),sa:pnum(ED.val.sa),sb:pnum(ED.val.sb)}};
-    if(ED.items){rec.items=ED.items;rec.itemsOwe=ED.itemsOwe;if(ED.pct!=null)rec.pct=ED.pct;if(ED.rc)rec.rc=ED.rc}}
+    if(ED.items){rec.items=ED.items;rec.itemsOwe=ED.itemsOwe;if(ED.pct!=null)rec.pct=ED.pct;if(ED.rc)rec.rc=ED.rc}
+    // the picture may have finished after the form opened
+    if(rec.rc&&!rec.rc.pic&&ED.fromReceipt&&S.receipt.pic)rec.rc.pic=S.receipt.pic}
   let e=ED.id&&LG.entries.find(x=>x.id===ED.id);
   if(e)Object.assign(e,rec,{updated:now});else{e={id:uid()+uid(),created:now,updated:now,...rec};LG.entries.push(e)}
   stamp(e);lsave();push(e);persistOnce();edDlg.close();renderLedger();
+  if(e.rc&&e.rc.pic)upPic(e.rc.pic).catch(()=>{});      // its picture, to the shared list
   if(ED.fromReceipt){S.receipt.savedId=e.id;S.receipt.base=sig();delete S.receipt.sample;save();renderTotals();toast(ED.id?'Saved expense updated':'Added to expenses',()=>{location.hash='expenses'},'View')}
+  else if(!$('#split').hidden)toast(rec.type==='payment'?'Payment recorded':ED.id?'Expense updated':'Expense added',()=>{location.hash='expenses'},'View');
   else toast(rec.type==='payment'?'Payment recorded':ED.id?'Expense updated':'Expense added',false);
 };
 $('#edDel').onclick=()=>{const e=LG.entries.find(x=>x.id===ED.id);if(!e)return;
@@ -1638,7 +1743,7 @@ function receiptDraft(){
     // the whole receipt, so either phone can open it again exactly as it was split
     rc:{store:String(R.store||'').slice(0,60),date:R.date||'',currency:R.currency||'EUR',subtotal:R.subtotal!=null?R.subtotal:null,total:R.total!=null?R.total:null,
       items:R.items.map(i=>({id:i.id,label:i.label||i.name||'Item',qty:i.qty||1,price:i.price,discount:i.discount||0,who:i.who})),
-      adjustments:R.adjustments.map(a=>({label:a.label,amount:a.amount,kind:a.kind,on:!!a.on})),savings:S.savings,basis:S.basis}};
+      adjustments:R.adjustments.map(a=>({label:a.label,amount:a.amount,kind:a.kind,on:!!a.on})),savings:S.savings,basis:S.basis,...(R.pic?{pic:R.pic}:{})}};
 }
 $('#saveExp').onclick=()=>{const d=receiptDraft(),ex=savedEntry();
   if(!ex)return openEd(d);
@@ -1646,12 +1751,13 @@ $('#saveExp').onclick=()=>{const d=receiptDraft(),ex=savedEntry();
 $('#mSave').onclick=()=>$('#saveExp').click();
 $('#mSum').onclick=()=>scrollTo({top:$('#split aside').getBoundingClientRect().top+scrollY-$('.top').offsetHeight-12,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 $('#mSave').onanimationend=e=>e.target.classList.remove('nudge');
-$('#newExp').onclick=()=>openEd({});
+$('#newExp').onclick=$('#newExp2').onclick=()=>openEd({});
 $('#settle').onclick=()=>{const b=balance();openEd({mode:'payment',amount:Math.abs(b),from:b>0?'b':'a'})};
 $('#fres').onclick=e=>{if(e.target.id==='fclr')clearFilters()};
 $('#months').onclick=e=>{
   if(e.target.closest('.swhint'))return swOpen();
   if(e.target.closest('[data-clr]'))return clearFilters();
+  const pb=e.target.closest('.rpic');if(pb)return showPic(pb.dataset.pic,pb);
   const o=e.target.closest('.ropen');if(o){const id=o.dataset.open;if(selKey()!==id)pickRc(id);else{rcOpen=true;renderRcs()}location.hash='split';return}
   const t=e.target.closest('.rtog');
   if(t){const id=t.dataset.t,box=$('#rc-'+CSS.escape(id)),open=!openRc.has(id);
@@ -1705,7 +1811,7 @@ function cleanRc(r){
   return {store:s(r.store,60),date:/^\d{4}-\d\d-\d\d$/.test(r.date)?r.date:'',currency:/^[A-Z]{3}$/.test(r.currency)?r.currency:'EUR',subtotal:n(r.subtotal),total:n(r.total),
     items:r.items.slice(0,400).map(i=>({id:s(i&&i.id,40)||uid(),label:s(i&&i.label,120)||'Item',qty:n(i&&i.qty)||1,price:n(i&&i.price)||0,discount:n(i&&i.discount)||0,who:['a','b','s'].includes(i&&i.who)?i.who:'s'})),
     adjustments:(Array.isArray(r.adjustments)?r.adjustments:[]).slice(0,20).map(a=>({label:s(a&&a.label,60)||'Adjustment',amount:n(a&&a.amount)||0,kind:['payment','fee'].includes(a&&a.kind)?a.kind:'discount',on:!!(a&&a.on)})),
-    savings:r.savings!==false,basis:r.basis==='cost'?'cost':'paid'};
+    savings:r.savings!==false,basis:r.basis==='cost'?'cost':'paid',...(typeof r.pic==='string'&&/^p[a-z0-9]{6,30}$/.test(r.pic)?{pic:r.pic}:{})};
 }
 $('#impF').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -1976,7 +2082,8 @@ $('#mOut').onclick=async()=>{
   // the shared list stays online; this device's copy of it goes
   LG={v:1,entries:[]};lsave();renderLedger();renderTotals();toast('Signed out. The shared list is still there when you sign in again.',false)};
 window.RSApp={
-  sync(s){const prev=SYNC.state;SYNC=s;renderAccount();renderLedger();if(s.state!==prev)maybeOnb()},
+  sync(s){const prev=SYNC.state;SYNC=s;renderAccount();renderLedger();if(s.state!==prev)maybeOnb();
+    if(s.state==='on'&&prev!=='on')setTimeout(tidyPics,4000)},     // pictures waiting to go up, and tidying
   toast:m=>toast(m,false),
   names:()=>({...S.names}),
   setNames(n){if(!n||typeof n.a!=='string'||typeof n.b!=='string'||!n.a.trim()||!n.b.trim())return;
@@ -2065,12 +2172,15 @@ function route(){
     if(from&&from!==v)scrollTo(0,0);
     view=v;renderLedger();movePill(!from);
   };
-  if(!from||from===v||calm()){swap();return}
+  if(!from||from===v||calm()||document.hidden){swap();return}
   // pages further right in the switcher come in from the right; going back, from the left
   const back=ORDER[v]<ORDER[from],root=document.documentElement,mine=++slideN;
   root.classList.toggle('back',back);
   // a slide cut short by the next one mustn't clear the direction the next one just set
-  if(document.startViewTransition){const t=document.startViewTransition(swap);t.finished.finally(()=>{if(mine===slideN)root.classList.remove('back')})}
+  // if the slide can't run (the app went to the background mid-way), still change the page
+  if(document.startViewTransition){let done=false;const go=()=>{if(!done){done=true;swap()}};
+    setTimeout(go,400);   // no frames being drawn: don't wait for them
+    try{const t=document.startViewTransition(go);t.updateCallbackDone.catch(go);t.finished.catch(()=>{}).finally(()=>{go();if(mine===slideN)root.classList.remove('back')})}catch(e){go()}}
   else{swap();const el=$('#'+v);el.classList.remove('in-l','in-r');void el.offsetWidth;el.classList.add(back?'in-l':'in-r');root.classList.remove('back')}
 }
 function movePill(instant){

@@ -41,6 +41,15 @@ service cloud.firestore {
         allow read, delete: if isMember(hid);
         allow create, update: if isMember(hid) && validEntry(request.resource.data);
       }
+
+      // a small picture of a receipt (under 160 KB, stored as text), read only when someone opens it
+      match /pics/{pid} {
+        allow read, delete: if isMember(hid);
+        allow create, update: if isMember(hid)
+          && request.resource.data.keys().hasOnly(['data', 'type', 'created'])
+          && request.resource.data.data is string && request.resource.data.data.size() < 250000
+          && request.resource.data.type in ['image/webp', 'image/jpeg'];
+      }
     }
 
     function validEntry(e) {
