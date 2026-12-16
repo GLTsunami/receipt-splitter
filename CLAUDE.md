@@ -1,0 +1,85 @@
+# Receipt splitter: notes for Claude
+
+Read this first in any session on this repository. It holds the decisions and working rules agreed
+with the owner while the app was built, so a new session (on another computer, or in the cloud)
+works the same way. Keep it current: when the owner decides something new, add it here in the same
+commit. This repository is public (GitHub Pages serves it), so never put personal details here:
+no names, emails, addresses or account ids.
+
+## What it is
+
+A web app (PWA) for two people who share expenses: it reads a shop receipt (PDF or photo), lets
+them tap whose each item is, and keeps a shared Splitwise-style ledger between their two phones.
+Live at https://gltsunami.github.io/receipt-splitter/ (GitHub Pages from `main`).
+Used on phones (mainly Android) and on PC.
+
+## Rules that are not up for change
+
+- **Works fully offline, no AI and no network dependency for its core.** Receipts are read on the
+  device: PDF text with pdf.js, photos with Tesseract (`por`). All libraries are vendored in
+  `vendor/`. Online is the base layer (Firebase sync), offline the fallback: local-first, every
+  change is saved on the device and synced when there is internet.
+- **Every change bumps `VERSION` in `sw.js`**, or installed copies keep the old app. Any new file the
+  app needs must also be added to `FILES` in `sw.js`.
+- **Commit and push yourself** after each finished change, without asking: the owner wants no step on
+  their side. Write a clear commit message (title plus a short list). In PowerShell 5.1, don't put
+  double quotes inside a commit message (it breaks the argument). If pushing needs a sign-in on a new
+  computer, ask the owner to do it once.
+- **The split adds up to what was paid at the till** by default (basis `'paid'`): each person pays in
+  proportion to their items. Splitting the cost after loyalty savings is only an opt-in setting. The
+  owner once reported the other way as a bug, because they check against the receipt total.
+- **Firestore rules:** when `firestore.rules` changes, the owner must paste it into the Firebase
+  console (Firestore Database, Rules, Publish). Tell them in your answer; you can't publish it.
+- Plain, friendly wording in the UI; no jargon. Respect `prefers-reduced-motion`.
+
+## Files
+
+- `index.html`: the whole app (HTML, CSS, JS in one classic script). Big; use Grep to find things.
+- `sw.js`: service worker, cache-first, `VERSION` and `FILES`.
+- `sync.js`: Firebase side (ES module, `window.RSSync`); talks to the app through `window.RSApp`
+  (defined in index.html).
+- `firebase-config.js`: Firebase project settings (null config = sync off).
+- `firestore.rules`: access rules (see above).
+- `manifest.webmanifest`, icons; `vendor/`: pdf.js, Tesseract and its Portuguese data, Firebase.
+
+## How the main parts work
+
+- **State:** `S` (current receipt, names, settings) in localStorage `receipt-splitter-v1`; the
+  ledger `LG` in `receipt-splitter-ledger` (`{v:1, entries, hid}`). `save()` and `lsave()` persist.
+- **Receipt model:** `{store, date, currency, subtotal, total, items:[{id,name,label,qty,price,discount,who:'a'|'b'|'s'}],
+  adjustments:[{label,amount,kind:'discount'|'payment'|'fee',on}], raw, pic?, savedId?, sample?, none?}`.
+  A fee is stored as a negative adjustment amount (it adds to the bill). `calc()` does the split.
+- **Reading receipts:** `parseReceipt(text)` runs three readers: `parseShop` (Continente-style till
+  receipts), `parseOnline` (Uber Eats and other delivery or online orders), `parseGeneric` (any other
+  receipt or invoice, Portuguese and English). `rscore()` keeps the one whose items add up to the
+  receipt's own subtotal or total, with clean item names. When a receipt reads wrong, add a test case
+  for it rather than special-casing one shop. Photos also go through `fixDigits` (misread digits).
+- **Ledger entries:** expense `{id,type:'expense',desc,amount,date,paidBy,method,owe:{a,b},val,items?,itemsOwe?,pct?,rc?,by?,created,updated,deleted}`,
+  payment `{type:'payment',from,amount,...}`. Deleting sets `deleted` (soft, with undo). `rc` is the
+  full receipt so either phone can reopen it exactly as split. `cleanEntry`/`cleanRc` check every
+  field of anything coming from outside (sync, backups, imports).
+- **Sync:** Firestore `households/{hid}/entries`, merged by id, newer `updated` wins, never deletes
+  locally. One household = the two people; the second joins once with an invite link.
+- **Receipt pictures:** a small grey WebP/JPEG (under 160 KB) of each receipt read, kept in IndexedDB
+  (`receipt-splitter-pics`) and in Firestore `households/{hid}/pics`, which nothing listens to: a
+  picture is fetched only when someone opens it, so the list stays fast. The expense only stores its
+  id (`rc.pic`). `tidyPics()` removes unsaved ones after 2 days, those of deleted expenses and of
+  expenses over a year old, and keeps at most 30 cloud-backed pictures per phone.
+- **Splitwise import:** reads Splitwise's CSV export; debts paid back come in as payments.
+- **Pages:** Home, Expenses (`#ledger`, search and filters, compact summary tiles), Split receipt
+  (`#split`: list of receipts, saved ones folded by default, totals panel, mobile bottom bar with
+  "Add to expenses"). Page changes slide with View Transitions, with a fallback when they can't run.
+
+## Testing
+
+- Serve the folder over http (a service worker doesn't run from `file://`), for example
+  `npx serve .` or `python -m http.server 8766`, and open it in the browser pane.
+- Clear `localStorage`, `sessionStorage` and the `receipt-splitter-pics` IndexedDB before and after
+  tests, and skip the first-run tour by setting `receipt-splitter-tour` in localStorage.
+- A background or hidden browser tab pauses animations and View Transitions: bring the tab to the
+  front before testing anything that animates or scrolls smoothly.
+- Test the receipt readers with real receipts when the owner shares them (never commit those files:
+  they contain personal details), and keep the Continente sample receipt in the app reading the same
+  (`€40.04`, split `€24.98 / €15.06` with the items assigned as the sample comes).
+- Check phone width (375 px) as well as desktop for any layout change.
+- Check offline: load once, stop the server, reload; the app and the ledger must still work.
