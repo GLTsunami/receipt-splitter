@@ -108,6 +108,17 @@ h3{font-size:12.5px;margin:22px 0 8px;text-transform:uppercase;letter-spacing:.0
 ::view-transition-new(page){animation:.5s var(--ease) both pg-in}
 html.back::view-transition-old(page){animation-name:pg-out-r}
 html.back::view-transition-new(page){animation-name:pg-in-l}
+/* the Split page's bottom bar sits outside the page, and the Expenses search bar sticks to the top:
+   each slides on its own, in step with its page, instead of popping or flickering */
+#mini{view-transition-name:mini}
+.find{view-transition-name:find}
+/* its blur would stay behind as a blurred strip across the page coming in: plain while a slide runs */
+html:active-view-transition .find{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}
+::view-transition-group(mini),::view-transition-group(find){animation-duration:.5s;animation-timing-function:var(--ease)}
+::view-transition-old(mini),::view-transition-old(find){animation:.5s var(--ease) both pg-out}
+::view-transition-new(mini),::view-transition-new(find){animation:.5s var(--ease) both pg-in}
+html.back::view-transition-old(mini),html.back::view-transition-old(find){animation-name:pg-out-r}
+html.back::view-transition-new(mini),html.back::view-transition-new(find){animation-name:pg-in-l}
 @keyframes pg-out{to{transform:translateX(-30%);opacity:0}}
 @keyframes pg-in{from{transform:translateX(100%)}}
 @keyframes pg-out-r{to{transform:translateX(30%);opacity:0}}
@@ -799,7 +810,7 @@ dialog.sheet,#zoom{overscroll-behavior:contain}
 <dialog id="ed" class="sheet" aria-labelledby="edH">
   <form method="dialog" class="th" id="edF">
     <div class="thhead"><h2 id="edH">Add expense</h2><button class="x" type="button" id="edC" aria-label="Close">×</button></div>
-    <button type="button" class="edpic" id="edPic" hidden><span class="eth"><img id="edPicI" alt="" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span class="et"><b>See the original receipt</b><small id="edPicS">Check the items and prices against it</small></span><span class="chev" aria-hidden="true">›</span></button>
+    <button type="button" class="edpic" id="edPic" hidden><span class="eth"><img id="edPicI" alt="" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span class="et"><b id="edPicT">See the original receipt</b><small id="edPicS">Check the items and prices against it</small></span><span class="chev" aria-hidden="true">›</span></button><input id="edPicF" type="file" accept="image/*,application/pdf,.pdf" multiple hidden>
     <div id="edExp">
       <label class="fld"><span>Description</span><input id="edD" maxlength="60" placeholder="Groceries, dinner, rent…" autocomplete="off"></label>
     </div>
@@ -1231,13 +1242,13 @@ function toLines(items){
   return rows.map(r=>r.p.sort((a,b)=>a.x-b.x).map(p=>p.s.trim()).join(' ')).join('\n');
 }
 const canvasBlob=(cv,q)=>new Promise(ok=>cv.toBlob(ok,'image/jpeg',q||.9));
-async function readPdf(f){
+async function readPdf(f,quiet){
   const lib=await pdfjs();
   const doc=await lib.getDocument({data:await f.arrayBuffer()}).promise;
   let text='';const imgs=[];
   const N=Math.min(doc.numPages,6);
   for(let n=1;n<=N;n++){
-    busy(true,'Reading the PDF…',N>1?`Page ${n} of ${N}`:'',(n-1)/N,1);
+    if(!quiet)busy(true,'Reading the PDF…',N>1?`Page ${n} of ${N}`:'',(n-1)/N,1);
     const pg=await doc.getPage(n);
     text+=toLines((await pg.getTextContent()).items)+'\n';
     const v1=pg.getViewport({scale:1});const sc=Math.min(4,1400/v1.width,9000/v1.height);const vp=pg.getViewport({scale:sc});
@@ -1392,7 +1403,10 @@ async function handle(files){
     snap();S.receipt=R;S.draft=null;rcOpen=rcScroll=true;save();busy(false);renderAll();
     // keep a small picture of it alongside (in the background: the items are already on screen)
     makePic(imgs).then(async b=>{if(!b)return;const id='p'+uid()+uid();await PICS.put({id,blob:b,created:Date.now(),used:Date.now(),up:false});
-      R.pic=id;if(S.receipt===R){save();showThumb()}}).catch(()=>{});
+      R.pic=id;if(S.receipt===R){save();showThumb()}
+      // saved to expenses before the picture was ready: give the expense its picture now
+      const e=R.savedId&&LG.entries.find(x=>x.id===R.savedId&&!x.deleted);
+      if(e&&e.rc&&!e.rc.pic){e.rc.pic=id;e.updated=Date.now();lsave();push(e);renderLedger();upPic(id).catch(()=>{})}}).catch(()=>{});
     if(!R.items.length)showErr('No items could be read. Try a flatter, sharper photo in good light, or add the items by hand. You can see what was read under the list.');
     else{toast(`Read ${R.items.length} items${scans.length?'. Check prices against the photo':''}. Now tap whose each one is, then add it to expenses.`,false);
       $('#mSave').classList.remove('nudge');void $('#mSave').offsetWidth;$('#mSave').classList.add('nudge')}   // point at the save button below
@@ -1705,9 +1719,31 @@ $('#hist').onclick=e=>{const b=e.target.closest('[data-id]');if(b)openEntry(b.da
 let ED=null;
 const edDlg=$('#ed');
 var edPicURL=null;
-$('#edPic').onclick=async()=>{const pb=$('#edPic'),s=$('#edPicS');pb.disabled=true;s.textContent='Getting the receipt…';
+$('#edPic').onclick=async()=>{const pb=$('#edPic'),s=$('#edPicS');if(!pb.dataset.pic)return $('#edPicF').click();pb.disabled=true;s.textContent='Getting the receipt…';
   // a message would be hidden behind this window as a toast, so it goes in the button itself
   let msg='';const ok=await showPic(pb.dataset.pic,null,m=>msg=m);pb.disabled=false;s.textContent=ok?'Check the items and prices against it':msg};
+// a receipt saved before pictures were kept: choose its PDF or photo to keep one with the expense
+$('#edPicF').onchange=async ev=>{
+  const files=[...ev.target.files].filter(f=>/^image\//.test(f.type)||f.type==='application/pdf'||/\.pdf$/i.test(f.name));ev.target.value='';
+  const pb=$('#edPic'),s=$('#edPicS'),e=ED&&ED.id&&LG.entries.find(x=>x.id===ED.id&&!x.deleted);
+  if(!files.length||!e)return;
+  pb.disabled=true;s.textContent='Making the picture…';
+  let b=null;try{const imgs=[];for(const f of files){if(/^image\//.test(f.type))imgs.push(f);else imgs.push(...(await readPdf(f,true)).imgs)}b=await makePic(imgs)}catch(err){}
+  pb.disabled=false;
+  if(!b){s.textContent='That file couldn\'t be turned into a picture. Try a PDF or a photo (JPG, PNG).';return}
+  const id='p'+uid()+uid();
+  try{await PICS.put({id,blob:b,created:Date.now(),used:Date.now(),up:false})}catch(err){s.textContent='There\'s no room to keep the picture on this device.';return}
+  if(!e.rc){const R=rcOfEntry(e).R;delete R.savedId;delete R.raw;e.rc=cleanRc(R)}
+  e.rc.pic=id;e.updated=Date.now();stamp(e);lsave();push(e);renderLedger();upPic(id).catch(()=>{});
+  if(ED.rc)ED.rc.pic=id;ED.pic=id;
+  if(S.receipt.savedId===e.id){S.receipt.pic=id;save();showThumb()}
+  edPicShow(id);s.textContent='Kept with this expense. Tap to see it.';
+};
+function edPicShow(pic){const pb=$('#edPic'),im=$('#edPicI');
+  pb.dataset.pic=pic;im.hidden=true;$('#edPicT').textContent=pic?'See the original receipt':'Add the receipt picture';
+  $('#edPicS').textContent=pic?'Check the items and prices against it':'Saved before pictures were kept. Choose the PDF or photo to keep it here.';
+  if(pic)loadPic(pic,false).then(b=>{if(!b||pb.dataset.pic!==pic)return;if(edPicURL)URL.revokeObjectURL(edPicURL);edPicURL=URL.createObjectURL(b);im.src=edPicURL;im.hidden=false}).catch(()=>{});
+}
 function openEd(init){
   ED={mode:'expense',desc:'',amount:0,date:today(),paidBy:synced()&&SYNC.me||S.paidBy,method:'equal',val:{},...init};
   ED.val={a:'',b:'',pa:50,sa:1,sb:1,...ED.val};
@@ -1717,9 +1753,9 @@ function openEd(init){
   $('#edD').value=ED.desc;$('#edA').value=ED.amount?fnum(ED.amount):'';$('#edT').value=ED.date;
   $('#edDel').hidden=!ED.id;
   // a saved receipt's picture: the button always, a preview when this phone already has it
-  const pic=pay?'':ED.pic||(ED.rc&&ED.rc.pic)||'',pb=$('#edPic'),im=$('#edPicI');
-  pb.hidden=!pic;pb.dataset.pic=pic;im.hidden=true;$('#edPicS').textContent='Check the items and prices against it';
-  if(pic)loadPic(pic,false).then(b=>{if(!b||pb.dataset.pic!==pic)return;if(edPicURL)URL.revokeObjectURL(edPicURL);edPicURL=URL.createObjectURL(b);im.src=edPicURL;im.hidden=false}).catch(()=>{});
+  // (or, for a receipt saved before pictures were kept, a way to add one)
+  const pic=pay?'':ED.pic||(ED.rc&&ED.rc.pic)||'';
+  $('#edPic').hidden=!pic&&(pay||!ED.id||!(ED.items&&ED.items.length));edPicShow(pic);
   edButtons();edMethod();edPreview();
   edDlg.showModal();
   if(!pay&&!ED.id&&!ED.fromReceipt)$('#edD').focus();

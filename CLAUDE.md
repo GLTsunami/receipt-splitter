@@ -65,6 +65,9 @@ Used on phones (mainly Android) and on PC.
   picture is fetched only when someone opens it, so the list stays fast. The expense only stores its
   id (`rc.pic`). `tidyPics()` removes unsaved ones after 2 days, those of deleted expenses and of
   expenses over a year old, and keeps at most 30 cloud-backed pictures per phone.
+  Receipts saved before pictures existed (before 16 Dec 2026) have none: their expense window offers
+  "Add the receipt picture" (choose the PDF or photo). A picture that finishes after the expense was
+  saved is linked to it when ready.
 - **Splitwise import:** reads Splitwise's CSV export; debts paid back come in as payments.
 - **Windows:** forms and the receipt picture are `<dialog>`s opened with `showModal()`, so they stack
   above each other and the page behind can't scroll (`html:has(dialog[open])`). A toast sits under
@@ -73,6 +76,9 @@ Used on phones (mainly Android) and on PC.
   and stay folded, a saved receipt's picture at the top of its expense window), Split receipt
   (`#split`: list of receipts, saved ones folded by default, totals panel, mobile bottom bar with
   "Add to expenses"). Page changes slide with View Transitions, with a fallback when they can't run.
+  Anything fixed or sticky (the Split bottom bar `#mini`, the Expenses search bar `.find`) has its own
+  `view-transition-name` and slides with its page; a blur (`backdrop-filter`) is switched off while a
+  slide runs, or it leaves a blurred strip over the incoming page.
 
 ## Testing
 
