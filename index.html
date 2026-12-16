@@ -225,6 +225,22 @@ button.hrow:hover{background:var(--card2)}
 .rgt div{display:flex;justify-content:space-between;gap:10px}
 .rgt .a b{color:var(--a)}.rgt .b b{color:var(--b)}
 .ropen{margin-top:10px;font-size:13.5px}
+/* Splitwise import */
+.swsteps{margin:12px 0 0;padding-left:1.3em;color:var(--mute)}
+.swsteps li{margin:6px 0}.swsteps b{color:var(--ink)}
+.swfound{font-size:17px;margin:14px 0 4px}
+.swq{margin-top:16px}
+.swq .seg button{max-width:12em}
+.swsum{background:var(--card2);border-radius:var(--r,8px);padding:12px 14px;margin-top:16px}
+.swsum div{padding:3px 0}.swsum div+div{margin-top:8px}
+.swsum div span{display:block;color:var(--mute);font-size:13px}.swsum div b{font-size:16px}
+.swsum b.a{color:var(--a)}.swsum b.b{color:var(--b)}
+.swok{color:var(--acc);font-size:13.5px;margin-top:6px}
+.swwarn{color:var(--warn,#c9a227);font-size:13.5px;margin-top:6px}
+.swfew{list-style:none;margin:12px 0 0;padding:0;font-size:13.5px;color:var(--mute)}
+.swfew li{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px solid var(--line)}
+.swfew li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sw select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--r,8px);padding:8px 10px;min-height:44px}
 @media(max-width:560px){.rtog,.rcp>div{margin-left:6px}}
 @media(prefers-reduced-motion:reduce){.rcp,.rtog .chev{transition:none}}
 
@@ -586,7 +602,9 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
     <button class="mitem" id="expB" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg><span>Export backup<small>A file with every expense, to keep or move to another device</small></span></button>
     <button class="mitem" id="impB" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 19h14"/></svg><span>Import backup<small>Merges a backup file into this list</small></span></button>
     <button class="mitem" id="csvB" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></svg><span>Download spreadsheet<small>Every expense as a CSV file</small></span></button>
+    <button class="mitem" id="swB" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h11m0 0-3-3m3 3-3 3M20 17H9m0 0 3-3m-3 3 3 3"/></svg><span>Import from Splitwise<small>Bring in your history from a Splitwise spreadsheet export</small></span></button>
     <input type="file" id="impF" accept=".json,application/json" hidden>
+    <input type="file" id="swF" accept=".csv,text/csv,text/comma-separated-values" hidden>
     <p class="note" id="lnote" role="status"></p>
     <div class="mfoot"><span id="off"></span><button type="button" class="link" id="mOut" hidden>Sign out</button></div>
   </div>
@@ -627,6 +645,14 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
     </div>
     <div class="tfoot"><div class="dots" id="tDots" role="group" aria-label="Pages"></div><button type="button" class="btn acc" id="tNext">Next</button></div>
   </div>
+</dialog>
+
+<dialog id="sw" class="sheet" aria-labelledby="swH">
+  <form method="dialog" class="th">
+    <div class="thhead"><h2 id="swH">Import from Splitwise</h2><button class="x" type="button" id="swC" aria-label="Close">×</button></div>
+    <div id="swBody"></div>
+    <div class="thfoot"><button type="button" class="ghost" id="swAgain">Choose another file</button><button type="button" class="btn acc" id="swGo"></button></div>
+  </form>
 </dialog>
 
 <dialog id="theme" class="sheet" aria-labelledby="thH">
@@ -1137,7 +1163,7 @@ function renderLedger(){
     const xs=es.filter(e=>e.type==='expense'),tot=xs.reduce((s,e)=>s+e.amount,0),pa=xs.filter(e=>e.paidBy==='a').reduce((s,e)=>s+e.amount,0);
     const name=new Date(k+'-01T12:00').toLocaleDateString(undefined,{month:'long',year:'numeric'});
     return `<section class="card mon"><div class="mh"><h2>${esc(name)}</h2><small>Spent ${esc(efmt(tot))} · ${esc(nm('a'))} paid ${esc(efmt(pa))} · ${esc(nm('b'))} paid ${esc(efmt(tot-pa))}</small></div><ul class="ents">${es.map(entHTML).join('')}</ul></section>`;
-  }).join('')||'<section class="card"><p class="empty">Nothing here yet. Add your first shared expense, or save one from a receipt.</p></section>';
+  }).join('')||'<section class="card"><p class="empty">Nothing here yet. Add your first shared expense, or save one from a receipt.</p><p class="note">Coming from Splitwise? <button type="button" class="link swhint">Import your history</button></p></section>';
   renderHome();renderRcs();
 }
 
@@ -1290,6 +1316,7 @@ $('#saveExp').onclick=()=>{const d=receiptDraft(),ex=savedEntry();
 $('#newExp').onclick=()=>openEd({});
 $('#settle').onclick=()=>{const b=balance();openEd({mode:'payment',amount:Math.abs(b),from:b>0?'b':'a'})};
 $('#months').onclick=e=>{
+  if(e.target.closest('.swhint'))return swOpen();
   const o=e.target.closest('.ropen');if(o){const id=o.dataset.open;if(selKey()!==id)pickRc(id);else{rcOpen=true;renderRcs()}location.hash='split';return}
   const t=e.target.closest('.rtog');
   if(t){const id=t.dataset.t,box=$('#rc-'+CSS.escape(id)),open=!openRc.has(id);
@@ -1360,6 +1387,133 @@ $('#impF').onchange=async e=>{
     else if(A!==S.names.a||B!==S.names.b)names=` The file calls the two people ${A} and ${B}; they were matched to ${S.names.a} and ${S.names.b}, in that order.`}
   lsave();persistOnce();renderAll();renderLedger();
   note.textContent=`Imported ${add} new and ${upd} updated entr${add+upd===1?'y':'ies'}${skip?`, skipped ${skip} unreadable`:''}.${names}`;
+};
+
+// ----- import from Splitwise -----
+// Splitwise's "Export as spreadsheet" gives a CSV: Date, Description, Category, Cost, Currency, then one
+// column per person holding what they paid minus their share (+ is owed money). Payments are in the
+// "Payment" category. The last line is each person's "Total balance", used here as a check.
+function csvRows(t){
+  t=t.replace(/^﻿/,'');const first=t.split('\n')[0],d=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',';
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===d){row.push(f);f=''}else if(c==='\n'){row.push(f);rows.push(row);row=[];f=''}else if(c!=='\r')f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}
+  return rows;
+}
+// 1234.56, 1,234.56, 1.234,56 and 12,5 all read right
+function swNum(v){let s=String(v||'').replace(/[\s ]/g,'').replace(/[^\d.,-]/g,'');if(!s)return 0;
+  const c=s.lastIndexOf(','),p=s.lastIndexOf('.');
+  if(c>-1&&p>-1)s=c>p?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');else if(c>-1)s=/,\d{3}$/.test(s)&&s.split(',').length>2?s.replace(/,/g,''):s.replace(',','.');
+  const n=parseFloat(s);return isFinite(n)?r2(n):0}
+function swDate(v){const s=String(v||'').trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  m=s.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/);if(!m)return '';
+  let [a,b]=[+m[1],+m[2]];if(b>12)[a,b]=[b,a];  // day first, unless that can't be
+  return a>=1&&a<=31&&b>=1&&b<=12?`${m[3]}-${String(b).padStart(2,'0')}-${String(a).padStart(2,'0')}`:''}
+function parseSplitwise(text){
+  const rows=csvRows(text),hi=rows.findIndex(r=>r.length>=6&&/^date$/i.test(r[0].trim())&&/^cost$/i.test((r[3]||'').trim()));
+  if(hi<0)return null;
+  const people=rows[hi].slice(5).map(s=>s.trim());while(people.length&&!people.at(-1))people.pop();
+  if(people.length<2)return null;
+  const out={people,rows:[],total:null};
+  for(const r of rows.slice(hi+1)){
+    if(r.every(c=>!String(c).trim()))continue;
+    const vals=people.map((_,i)=>swNum(r[5+i]));
+    if(/total balance/i.test(r[1]||'')){out.total=vals;continue}
+    const date=swDate(r[0]);if(!date)continue;
+    out.rows.push({date,desc:String(r[1]||'').trim(),cat:String(r[2]||'').trim(),cost:swNum(r[3]),cur:String(r[4]||'').trim().toUpperCase(),vals});
+  }
+  return out;
+}
+// the same row always gets the same id, so importing the file again adds only what's new
+function swId(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}
+  let h2=5381;for(let i=0;i<s.length;i++)h2=(Math.imul(h2,33)^s.charCodeAt(i))>>>0;
+  return 'sw'+(h>>>0).toString(36)+h2.toString(36)}
+// ia, ib: the columns of the two of you
+function swEntries(P,ia,ib){
+  const seen=new Map(),res={list:[],others:0,none:0,bal:0},now=Date.now();
+  P.rows.forEach((r,k)=>{
+    const va=r2(r.vals[ia]),vb=r2(r.vals[ib]);
+    if(Math.abs(va)<.005&&Math.abs(vb)<.005){res.none++;return}           // nothing passes between you
+    if(Math.abs(va+vb)>.015){res.others++;return}                          // someone else in the group is involved
+    const key=[r.date,r.desc,r.cost,va].join('|'),n=(seen.get(key)||0)+1;seen.set(key,n);
+    const base={id:swId(key+'#'+n),created:now-k,updated:now,date:r.date,deleted:false};
+    let e;
+    if(/^payment$/i.test(r.cat))e={...base,type:'payment',amount:Math.abs(va),from:va>0?'a':'b'};
+    else{const paidBy=va>0?'a':'b',owed=Math.abs(va);let amount=r.cost>0?r.cost:owed,own=r2(amount-owed);if(own<0){amount=owed;own=0}
+      const owe=paidBy==='a'?{a:own,b:owed}:{a:owed,b:own};
+      e={...base,type:'expense',desc:(r.desc||'Splitwise expense').slice(0,60),amount:r2(amount),paidBy,method:'exact',owe,val:{a:owe.a,b:owe.b}}}
+    res.bal+=va;res.list.push(e);
+  });
+  res.bal=r2(res.bal);return res;
+}
+const swDlg=$('#sw');let SW=null;
+const swFirst=s=>(String(s).trim().split(/\s+/)[0]||'').slice(0,20);
+function swOpen(){SW=null;swRender();if(!swDlg.open)swDlg.showModal()}
+function swRender(){
+  const body=$('#swBody'),go=$('#swGo');$('#swAgain').hidden=!SW;
+  if(!SW||SW.err){
+    body.innerHTML=`${SW&&SW.err?`<p class="err on" role="alert">${esc(SW.err)}</p>`:''}
+      <p class="note" style="margin-top:12px">Splitwise lets you download your expenses as a spreadsheet. Bring them here and they join your shared list with the same balance.</p>
+      <ol class="swsteps"><li>On <b>splitwise.com</b>, open your partner's page (under <b>Friends</b>) or the group you share.</li>
+      <li>Choose <b>Export as spreadsheet</b>. It downloads a .csv file.</li><li>Choose that file here.</li></ol>`;
+    go.textContent='Choose the file';go.disabled=false;return}
+  const P=SW.P,R=swEntries(P,SW.ia,SW.ib),have=new Set(LG.entries.map(e=>e.id)),fresh=R.list.filter(e=>!have.has(e.id));SW.fresh=fresh;
+  const A=P.people[SW.ia],B=P.people[SW.ib],ex=R.list.filter(e=>e.type==='expense').length,pay=R.list.length-ex;
+  const dates=R.list.map(e=>e.date).sort(),fd=s=>new Date(s+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+  const balLine=(x,na,nb)=>Math.abs(x)<.005?'All settled up':x>0?`${nb} owes ${na} ${efmt(x)}`:`${na} owes ${nb} ${efmt(-x)}`;
+  const check=P.total?r2(P.total[SW.ia]):null,curs=[...new Set(P.rows.map(r=>r.cur).filter(c=>c&&c!=='EUR'))];
+  const who=P.people.length===2
+    ?`<div class="seg" role="group" aria-label="Which one is you">${P.people.map((p,i)=>`<button type="button" data-me="${i}" aria-pressed="${i===SW.ia}">${esc(p)}</button>`).join('')}</div>`
+    :`<div class="two"><label class="fld"><span>You</span><select id="swA">${P.people.map((p,i)=>`<option value="${i}"${i===SW.ia?' selected':''}>${esc(p)}</option>`).join('')}</select></label>
+      <label class="fld"><span>Your partner</span><select id="swBsel">${P.people.map((p,i)=>`<option value="${i}"${i===SW.ib?' selected':''}${i===SW.ia?' disabled':''}>${esc(p)}</option>`).join('')}</select></label></div>`;
+  const defNames=S.names.a==='Me'&&S.names.b==='Partner';
+  body.innerHTML=`<p class="swfound">Found ${ex} expense${ex===1?'':'s'} and ${pay} payment${pay===1?'':'s'}${dates.length?`, ${esc(fd(dates[0]))} to ${esc(fd(dates.at(-1)))}`:''}.</p>
+    <div class="swq"><b>Which one is you?</b><div style="margin-top:8px">${who}</div></div>
+    ${defNames?`<label class="opt" style="margin-top:12px"><input type="checkbox" id="swNames"${SW.names?' checked':''}><span>Call you ${esc(swFirst(A))} and ${esc(swFirst(B))} in this app</span></label>`:''}
+    <div class="swsum">
+      <div><span>Balance in this file</span><b class="${R.bal>0?'a':R.bal<0?'b':''}">${esc(balLine(R.bal,A,B))}</b></div>
+      ${check!=null?(Math.abs(check-R.bal)<.02?`<p class="swok">✓ Matches the Total balance line in the file</p>`:`<p class="swwarn">The file's Total balance says ${esc(balLine(check,A,B))}: the difference is from expenses shared with other people, which aren't brought in.</p>`):''}
+      ${LG.entries.some(e=>!e.deleted)?`<div><span>Your list after importing</span><b>${esc(balLine(r2(balance()+fresh.reduce((s,e)=>s+(e.type==='payment'?(e.from==='a'?e.amount:-e.amount):(e.paidBy==='a'?e.owe.b:-e.owe.a)),0)),nm('a'),nm('b')))}</b></div>`:''}
+    </div>
+    ${R.list.length-fresh.length?`<p class="note">${R.list.length-fresh.length} of them ${R.list.length-fresh.length===1?'is':'are'} already in your list and will be skipped.</p>`:''}
+    ${R.others?`<p class="note">${R.others} expense${R.others===1?'':'s'} involving other people in the group won't be brought in.</p>`:''}
+    ${curs.length?`<p class="swwarn">Some amounts are in ${esc(curs.join(', '))}. They come in as they are, without converting to euros.</p>`:''}
+    ${fresh.length?`<ul class="swfew">${fresh.slice().sort((x,y)=>y.date.localeCompare(x.date)).slice(0,4).map(e=>`<li><span>${esc(e.type==='payment'?`${e.from==='a'?A:B} paid ${e.from==='a'?B:A}`:e.desc)}</span><span>${esc(efmt(e.amount))}</span></li>`).join('')}${fresh.length>4?`<li><span>and ${fresh.length-4} more</span><span></span></li>`:''}</ul>`:''}`;
+  go.textContent=fresh.length?`Import ${fresh.length} entr${fresh.length===1?'y':'ies'}`:'Nothing new to import';go.disabled=!fresh.length;
+}
+$('#swB').onclick=()=>{menuDlg.close();swOpen()};
+$('#swC').onclick=()=>swDlg.close();
+$('#swAgain').onclick=()=>$('#swF').click();
+$('#swF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  let P=null;try{P=parseSplitwise(await f.text())}catch(err){}
+  if(!P){SW={err:'That file doesn\'t look like a Splitwise export. Use "Export as spreadsheet" on splitwise.com and choose the .csv file it downloads.'};swRender();return}
+  if(!P.rows.length){SW={err:'That Splitwise file has no expenses in it.'};swRender();return}
+  // guess who is who from the names already set in this app (or from who is signed in)
+  const low=s=>s.toLowerCase(),me=low(swFirst(S.names.a)),pa=low(swFirst(S.names.b));
+  let ia=P.people.findIndex(p=>me&&me!=='me'&&low(p).startsWith(me)),ib;
+  if(ia<0){const j=P.people.findIndex(p=>pa&&pa!=='partner'&&low(p).startsWith(pa));ia=j===0&&P.people.length===2?1:0}
+  ib=P.people.findIndex((p,i)=>i!==ia&&pa&&pa!=='partner'&&low(p).startsWith(pa));
+  if(ib<0){// the person most often sharing with you
+    let best=-1,bi=ia===0?1:0;P.people.forEach((_,i)=>{if(i===ia)return;const c=P.rows.filter(r=>Math.abs(r.vals[i])>.005&&Math.abs(r.vals[ia])>.005).length;if(c>best){best=c;bi=i}});ib=bi}
+  SW={P,ia,ib,names:true};swRender();
+};
+$('#swBody').addEventListener('click',e=>{const b=e.target.closest('[data-me]');if(!b||!SW||!SW.P)return;SW.ia=+b.dataset.me;SW.ib=SW.ia?0:1;swRender()});
+$('#swBody').addEventListener('change',e=>{if(!SW||!SW.P)return;
+  if(e.target.id==='swA'){SW.ia=+e.target.value;if(SW.ib===SW.ia)SW.ib=SW.P.people.findIndex((_,i)=>i!==SW.ia);swRender()}
+  else if(e.target.id==='swBsel'){SW.ib=+e.target.value;swRender()}
+  else if(e.target.id==='swNames')SW.names=e.target.checked});
+$('#swGo').onclick=()=>{
+  if(!SW||!SW.P)return $('#swF').click();
+  const list=SW.fresh||[];if(!list.length)return;
+  for(const e of list){stamp(e);LG.entries.push(e);push(e)}
+  if(SW.names&&$('#swNames')){const a=swFirst(SW.P.people[SW.ia]),b=swFirst(SW.P.people[SW.ib]);
+    if(a&&b){S.names={a,b};save();$('#na').value=a;$('#nb').value=b;if(synced())RSSync.setNames({...S.names})}}
+  lsave();persistOnce();renderAll();renderLedger();renderAccount();swDlg.close();
+  toast(`Imported ${list.length} from Splitwise`,()=>{const now=Date.now();for(const e of list){e.deleted=true;e.updated=now;stamp(e);push(e)}lsave();renderLedger();renderTotals()});
+  if(location.hash!=='#expenses')location.hash='expenses';
 };
 
 // ----- online sync (sync.js talks to Firebase; this is the app's side) -----
