@@ -1,0 +1,266 @@
+// Receipt reader engine: text in (from a PDF or a photo), receipt out. No page or storage access.
+import {norm, pnum, r2, title, uid} from '../util.js';
+
+// ---------- receipt parser (works on PDF text and on OCR text) ----------
+const PRICE=/(-?\d{1,4}[.,]\d{2})\s*€?\s*$/;
+const QTY=/^(\d+(?:[.,]\d+)?)\s*(?:KG|UN|L)?\s*[X×x]\s*(\d+[.,]\d{2,3})(?:\s*(?:EUR|€)?\s*\/\s*\S+)?\s+(-?\d+[.,]\d{2})\s*€?$/i;
+const DISC=/^(POUPAN|DESCONTO|DESC\.|PROMO|OFERTA|REDU[CÇ]|CUP[AÃ]O|VANTAGEM)/i;
+const TAX=/^(?:[(\[{][A-Za-z0-9]{1,2}[)\]}]|NS)\s+/;
+function clean(l){return l.replace(/(\d)\s*[,.]\s+(\d{2})(?!\d)/g,'$1,$2').replace(/\s+/g,' ').trim()}
+// Three readers: one tuned to Continente-style till receipts, one to delivery and online orders
+// ("1 Name €9.99" lines, an item subtotal, then fees and discounts), and a general one for any other
+// receipt or invoice. Each reads the text; the one whose items add up to the receipt's own subtotal
+// or total wins (the first in that order when they agree).
+export function parseReceipt(text){
+  let best=null,bs=-Infinity;
+  const all=[];
+  for(const f of [parseShop,parseOnline,parseGeneric]){let R;try{R=f(text)}catch(e){continue}all.push(R);const s=rscore(R);if(s>bs){best=R;bs=s}}
+  if(!best)return parseShop(text);
+  for(const o of all){if(!best.store&&o.store)best.store=o.store;if(!best.date&&o.date)best.date=o.date}   // what the winner missed
+  return best;
+}
+function rscore(R){
+  if(!R.items.length)return -1;
+  const sum=R.items.reduce((s,i)=>s+i.price,0),net=R.items.reduce((s,i)=>s+i.price-i.discount,0),adj=R.adjustments.filter(a=>a.on).reduce((s,a)=>s+a.amount,0);
+  const near=(a,b)=>b!=null&&Math.abs(a-b)<.015;
+  let s=Math.min(R.items.length,30)/30;
+  if(near(sum,R.subtotal)||near(net,R.subtotal))s+=100;
+  else if(near(net-adj,R.total)||near(net,R.total)||near(sum,R.total))s+=90;
+  else if(R.subtotal!=null||R.total!=null){const t=R.subtotal!=null?R.subtotal:R.total;s+=Math.max(0,20-20*Math.abs(net-t)/Math.max(t,1))}
+  if(R.total!=null)s+=2;
+  if(R.total!=null&&near(net-adj,R.total))s+=10;                  // the whole bill reconciles
+  // clean names beat names with prices, quantities or currency left in them
+  const good=R.items.filter(i=>{const l=String(i.label||'');return !/\d[.,]\d{2}|€|%|^\d+\s*[x×]\s|\s[x×]\s?\d+$/i.test(l)&&/\p{L}{3}/u.test(l.replace(/\b(kg|un|x)\b/gi,''))}).length;
+  s+=8*good/R.items.length;
+  return s;
+}
+
+// ----- the general reader -----
+// an amount at the end of a line: 1.234,56  1,234.56  12,50 €  €12.50  -3,40  3,40-  $9.99  £4.00, maybe followed by a tax code (A, (B), 23%)
+const GCUR='(?:€|EUR|\\$|USD|£|GBP)';
+const GAMT=new RegExp(`(?<![\\d.,])((?:[-−–]\\s*)?${GCUR}?\\s*(?:[-−–]\\s*)?\\d{1,3}(?:[ .,\\u00a0\\u202f]\\d{3})*[.,]\\d{2}(?:\\s*${GCUR})?(?:\\s*[-−–])?)(?:\\s+(?:[A-Z]|\\([A-Z0-9]{1,2}\\)|\\d{1,2}(?:[.,]\\d{1,2})?\\s*%))?\\s*$`);
+function gnum(s){const neg=/[-−–]/.test(s),t=s.replace(/[^\d.,]/g,''),k=Math.max(t.lastIndexOf(','),t.lastIndexOf('.'));
+  const v=parseFloat(t.slice(0,k).replace(/[.,]/g,'')+'.'+t.slice(k+1));return isFinite(v)?r2(neg?-v:v):null}
+const G_SUB=/\b(sub\s*-?\s*total|soma|net total|total (?:dos|de) (?:artigos|itens|produtos)|total liquido|total sem iva|total s\/ ?iva|valor liquido)\b/;
+const G_TOT=/\b(total|a pagar|amount due|balance due|to pay|importe|montante)\b/;
+const G_TAX=/\b(iva|vat|tax|taxes|imposto|incidencia|base tributavel|base de incidencia|tva|mwst)\b|^\d{1,2}(?:[.,]\d+)?\s*%/;
+const G_DISC=/\b(desconto|descontos|discount|promo|promocao|promotion|poupanca|poupou|savings?|oferta|cupao|cupom|coupon|voucher|benefit|beneficio|reducao|rebate|vantagem)\b/;
+const G_FEE=/\b(portes|envio|shipping|entrega|delivery|taxa|fee|servico|service|gorjeta|tip|embalagem|bag|saco|deposito|deposit|couvert|handling)\b/;
+const G_PAY=/\b(pago|paid|pagamento|payment|multibanco|cartao|card|visa|mastercard|amex|mb ?way|numerario|cash|dinheiro|troco|change|paypal|recebido|tendered|apple pay|google pay|saldo)\b/;
+const G_JUNK=/\b(nif|nipc|contribuinte|vat no|tel|telef|telefone|phone|fax|e-?mail|www|http|atcud|iban|swift|bic|entidade|referencia|codigo postal|n\.? ?de cliente|cliente n|pontos|points|acumulad)\b/;
+function parseGeneric(text){
+  const L=text.split(/\r?\n/).map(l=>l.replace(/[\s  ]+/g,' ').trim()).filter(Boolean);
+  const cur=(text.match(/€|EUR/g)||[]).length>=(text.match(/\$|USD/g)||[]).length?((text.match(/€|EUR/g)||[]).length>=(text.match(/£|GBP/g)||[]).length?'EUR':'GBP'):'USD';
+  const R={store:'',date:textDate(L),currency:cur,subtotal:null,total:null,items:[],adjustments:[],raw:text.trim()};
+  if(cur==='USD'){const m=text.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);if(m&&+m[1]<=12&&R.date===`${m[3]}-${m[2]}-${m[1]}`)R.date=`${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`}   // US dates: month first
+  // the store: the first short name-like line at the top ("WORTEN - Equipamentos…" gives Worten, "Amazon.com order #1" Amazon.com)
+  for(const l of L.slice(0,6)){
+    const c=l.split(/\s+[-–|]\s+|,|\s+(?:order|encomenda|pedido)\b|\s+#/i)[0].trim();
+    if(/^\p{L}[\p{L}\d .&'’()]{1,40}$/u.test(c)&&!G_JUNK.test(norm(c))&&!textDate([c])&&!/^(fatura|factura|invoice|recibo|receipt|talao|venda|items?|artigos?|descri|qtd|qty|price|preco|data|date|mesa|obrigad|thank|cliente|customer|morada|address)/.test(norm(c))){
+      R.store=c===c.toUpperCase()?title(c):c;break}
+  }
+  const C=[];let pending=null,pendAt=-9;
+  L.forEach((l,i)=>{
+    const m=l.match(GAMT);
+    if(!m){if(/\p{L}{3}/u.test(l)&&!G_JUNK.test(norm(l))&&!/:$/.test(l)){pending=l;pendAt=i}return}
+    const amt=gnum(m[1]);if(amt==null)return;
+    let name=l.slice(0,m.index).trim();
+    // numbers left of the amount: "2 x 1,99", "2 1,99 23%" (a table's quantity and unit price)
+    let qty=1;const qx=name.match(/(\d+(?:[.,]\d+)?)\s*(?:un|uni|und|kg|l|pcs?)?\s*[x×*]\s*\d+[.,]\d{2,3}/i);
+    if(qx)qty=pnum(qx[1]);
+    const tail=name.match(/(?:\s+(?:[x×*]|[-−]?\d+(?:[.,]\d+)?\s*(?:%|un|uni|kg|l)?|€|EUR|\([A-Z0-9]{1,2}\)))+$/i);
+    if(tail&&/\d[.,]\d{2}|[x×*]/.test(tail[0])){
+      if(!qx){const nums=tail[0].trim().split(/\s+/).filter(t=>/^\d+$/.test(t)).map(Number);const q=nums.find(q=>q>1&&q<100);if(q)qty=q}
+      name=name.slice(0,tail.index).trim()}
+    if(!amt&&!/\p{L}{2}/u.test(name))return;
+    // only figures (and units): they belong to the line above, e.g. a weighed item "0,856 kg x 1,29 €/kg"
+    if(!/\p{L}{2}/u.test(name.replace(/\b(kg|un|uni|und|lt?|x|eur|gr?|ml|cl)\b|€\/?\p{L}*/giu,''))){
+      if(pending&&pendAt===i-1&&!/%/.test(l)){name=pending;pending=null}else return}
+    const t=norm(name+' '+(m[0].match(/%/)?'%':''));
+    let kind='item';
+    const notTot=/^total (?:de |do |da |dos |das )?(iva|vat|tax|desconto|poupanca|pontos|points|items?|artigos|savings?|quantidade|qty)/.test(t)||/\b(pontos|points|poupado|saved|poupou)\b/.test(t);
+    if(G_SUB.test(t))kind='sub';
+    else if(/^(grand |order |invoice |valor |montante )?total\b/.test(t)&&!notTot)kind='total';
+    else if(G_TOT.test(t)&&!G_DISC.test(t)&&!G_TAX.test(t)&&!notTot&&!/\b(items?|artigos)\b/.test(t))kind='total';
+    else if(G_PAY.test(t))kind='pay';
+    else if(G_TAX.test(t))kind='tax';
+    else if(G_DISC.test(t)||amt<0)kind='disc';
+    else if(G_JUNK.test(t)||/^(data|date|hora|time|n\.?º|no\.?|order|encomenda|pedido|fatura|invoice)\b/.test(t))kind='junk';
+    else if(G_FEE.test(t))kind='fee';
+    if(kind==='item'){
+      const lq=name.match(/^(\d{1,2})\s*(?:[x×]|of:?)?\s+(?=\p{L})/u);if(lq&&qty===1){qty=+lq[1];name=name.slice(lq[0].length)}
+      const rq=name.match(/\s+[x×]\s?(\d{1,2})$/i);if(rq){if(qty===1)qty=+rq[1];name=name.slice(0,rq.index)}
+      name=name.replace(/^\d{5,}\s+/,'').replace(/\s*\([A-Z0-9]{1,2}\)\s*$/,'');
+      if(name.split(' ').length>=3)name=name.replace(/\s[A-E]$/,'');      // a tax-rate letter after the name
+      name=name.trim();if(/\p{Lu}{3}/u.test(name)&&name===name.toUpperCase())name=title(name)}
+    if(!amt&&kind!=='total'&&kind!=='sub')return;
+    C.push({i,kind,amt,name,qty});pending=null;
+  });
+  // where the items end: the first subtotal (or total) after the first item; anything after the
+  // total itself (payment, change, tax summaries, points) is ignored
+  const fi=C.findIndex(c=>c.kind==='item'||c.kind==='fee');
+  const tots=C.filter(c=>c.kind==='total'),subs=C.filter(c=>c.kind==='sub');
+  if(tots.length)R.total=Math.max(...tots.map(c=>Math.abs(c.amt)));
+  if(subs.length)R.subtotal=Math.abs(subs[0].amt);
+  const after=x=>fi>=0&&C.indexOf(x)>fi;
+  const cutC=subs.find(after)||tots.find(after),cut=cutC?C.indexOf(cutC):C.length;
+  const endC=tots.find(after),end=endC?C.indexOf(endC):C.length;
+  let last=null;const run=[];
+  C.forEach((c,k)=>{
+    if(k<cut){
+      if(c.kind==='item'||c.kind==='fee'){last={id:uid(),name:c.name,label:c.name.slice(0,120),qty:c.qty,price:r2(c.amt),discount:0,who:'s'};run.push(last)}
+      else if(c.kind==='disc'&&last&&k>0&&C[k-1]&&(C[k-1].kind==='item'||C[k-1].kind==='disc'))last.discount=r2(last.discount+Math.abs(c.amt));
+      else if(c.kind==='disc')R.adjustments.push({label:c.name.slice(0,60),amount:r2(Math.abs(c.amt)),kind:'discount',on:true});
+    }else if(k>cut&&k<(end>cut?end:C.length)){
+      if(c.kind==='disc')R.adjustments.push({label:c.name.slice(0,60),amount:r2(Math.abs(c.amt)),kind:'discount',on:true});
+      else if(c.kind==='fee'||c.kind==='item')R.adjustments.push({label:c.name.slice(0,60),amount:r2(-Math.abs(c.amt)),kind:'fee',on:true,_t:c.kind});
+      else if(c.kind==='tax')R.adjustments.push({label:c.name.slice(0,60),amount:r2(-Math.abs(c.amt)),kind:'fee',on:true,_t:'tax'});
+    }
+  });
+  R.items=run;
+  // keep only the extras that make the bill add up (prices with tax included list the tax just for information)
+  const near=(a,b)=>Math.abs(a-b)<.015,net=run.reduce((s,i)=>s+i.price-i.discount,0),base=R.subtotal!=null?R.subtotal:net;
+  if(R.total!=null){
+    const sumA=list=>list.reduce((s,a)=>s+a.amount,0),all=R.adjustments,noTax=all.filter(a=>a._t!=='tax'),onlyDisc=all.filter(a=>a.kind==='discount');
+    const pick=[all,noTax,onlyDisc,[]].find(l=>near(base-sumA(l),R.total));
+    if(pick)R.adjustments=pick;
+    // items that don't add up: look for the run of lines that does (a stray number above or below)
+    const target=R.subtotal!=null?R.subtotal:R.total+sumA(R.adjustments);
+    if(!near(net,target)&&run.length>1){
+      let bestRun=null;
+      for(let a=0;a<run.length;a++){let s=0;for(let b=a;b<run.length;b++){s+=run[b].price-run[b].discount;if(near(s,target)&&(!bestRun||b-a>bestRun[1]-bestRun[0]))bestRun=[a,b]}}
+      if(bestRun)R.items=run.slice(bestRun[0],bestRun[1]+1);
+    }
+  }
+  for(const a of R.adjustments)delete a._t;
+  return R;
+}
+const MON={jan:1,feb:2,fev:2,mar:3,apr:4,abr:4,may:5,mai:5,jun:6,jul:7,aug:8,ago:8,sep:9,set:9,oct:10,out:10,nov:11,dec:12,dez:12};
+// "Dec 15, 2026", "15 Dec 2026", "15 de dezembro de 2026", "15/12/2026"
+function textDate(L){
+  for(const l of L){let m=l.match(/\b([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})\b/);
+    if(m&&MON[m[1].toLowerCase()])return `${m[3]}-${String(MON[m[1].toLowerCase()]).padStart(2,'0')}-${m[2].padStart(2,'0')}`;
+    m=l.match(/\b(\d{1,2})\.?\s+(?:de\s+)?([A-Za-z]{3})[a-zç]*\.?\s+(?:de\s+)?(20\d{2})\b/i);
+    if(m&&MON[m[2].toLowerCase()])return `${m[3]}-${String(MON[m[2].toLowerCase()]).padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+    m=l.match(/\b(\d{2})[\/.-](\d{2})[\/.-](20\d{2})\b/);if(m)return `${m[3]}-${m[2]}-${m[1]}`;
+    m=l.match(/\b(20\d{2})[\/.-](\d{2})[\/.-](\d{2})\b/);if(m&&+m[2]<=12)return `${m[1]}-${m[2]}-${m[3]}`}
+  return '';
+}
+// €9.99, -€3.40, 9,99 €, -3,40 € at the end of a line
+const OPRICE=/(?:(-?)\s*€\s*(\d{1,5}[.,]\d{2})|(-?\d{1,5}[.,]\d{2})\s*(?:€|EUR))\s*$/;
+const oamt=m=>m[2]!=null?(m[1]?-1:1)*pnum(m[2]):pnum(m[3]);
+function parseOnline(text){
+  const L=text.split(/\r?\n/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const R={store:'',date:textDate(L),currency:'EUR',subtotal:null,total:null,items:[],adjustments:[],raw:text.trim()};
+  const sm=text.match(/receipt for\s+(.+?)\s*\.?\s*$/im)||text.match(/recibo\s+(?:de|do|da|para)\s+(?:a\s+|o\s+)?(?:sua\s+encomenda\s+(?:de|do|da|em)\s+)?(.+?)\s*\.?\s*$/im);
+  R.store=(sm?sm[1]:/uber\s*eats/i.test(text)?'Uber Eats':'').slice(0,60);
+  let phase='items';
+  for(const l of L){
+    if(/^(payments?|pagamentos?|payment method|m[ée]todo de pagamento)\b/i.test(l))break;   // how it was paid, not what
+    const pm=l.match(OPRICE);if(!pm)continue;
+    const amt=oamt(pm),name=l.replace(OPRICE,'').trim();
+    if(/^total\b/i.test(name)){if(R.total==null)R.total=Math.abs(amt);continue}
+    if(/sub-?\s?total/i.test(name)){R.subtotal=Math.abs(amt);phase='after';continue}
+    if(!name||!/\p{L}{2}/u.test(name))continue;           // a lone figure, like the savings badge
+    if(phase==='after'){
+      // after the item subtotal: fees add to the bill, discounts and promotions take off it
+      if(!amt)continue;
+      if(amt<0)R.adjustments.push({label:name.slice(0,60),amount:r2(-amt),kind:'discount',on:true});
+      else if(amt>0)R.adjustments.push({label:name.slice(0,60),amount:r2(-amt),kind:'fee',on:true});
+      continue;
+    }
+    if(amt<0){const last=R.items.at(-1);if(last)last.discount=r2(last.discount-amt);continue}
+    let q=name.match(/^(\d{1,2})\s*[x×]?\s+(.+)$/i);
+    if(!q){const t=name.match(/^(.+?)\s+[x×]\s?(\d{1,2})$/i);if(t)q=[t[0],t[2],t[1]]}
+    R.items.push({id:uid(),name:q?q[2]:name,label:(q?q[2]:name).slice(0,120),qty:q?+q[1]:1,price:r2(amt),discount:0,who:'s'});
+  }
+  return R;
+}
+function parseShop(text){
+  const L=text.split(/\r?\n/).map(clean).filter(Boolean);
+  const R={store:'',date:'',currency:'EUR',subtotal:null,total:null,items:[],adjustments:[],raw:text.trim()};
+  const st=L.slice(0,4).find(l=>/^[A-Za-zÀ-ú][A-Za-zÀ-ú .&'-]{2,30}$/.test(l));R.store=st?title(st):'';
+  for(const l of L){const m=l.match(/\b(\d{2})[\/.-](\d{2})[\/.-](20\d{2})\b/);if(m){R.date=`${m[3]}-${m[2]}-${m[1]}`;break}}
+  let i=L.findIndex(l=>/DESCRI[CÇ]/i.test(l));i=i<0?0:i+1;
+  let last=null,pending=null,phase='items';
+  for(;i<L.length;i++){
+    const l=L[i],up=l.toUpperCase(),pm=l.match(PRICE);
+    // the total ends the receipt, unless it comes before any item (some print it at the top)
+    if(/^TOTAL\b/.test(up)&&!/DESCONTOS|POUPAN/.test(up)){if(pm)R.total=pnum(pm[1]);if(R.items.length)break;continue}
+    if(/^SUB-?\s?TOTAL/.test(up)){if(pm)R.subtotal=pnum(pm[1]);else R.subGuess=true;phase='after';continue}
+    if(phase==='after'){
+      if(pm&&/DESC|SALDO|CART|VALE|CUP|UTILIZ/.test(up))R.adjustments.push({label:title(l.replace(PRICE,'').trim()),amount:Math.abs(pnum(pm[1])),kind:/CART|SALDO|VALE|UTILIZ/.test(up)?'payment':'discount',on:!/CART|SALDO|VALE|UTILIZ/.test(up)});
+      continue;
+    }
+    const q=l.match(QTY);
+    if(q){
+      const qty=pnum(q[1]),price=pnum(q[3]);
+      if(pending){last={id:uid(),name:pending,label:title(pending),qty,price,discount:0,who:'s'};R.items.push(last);pending=null}
+      else if(last){last.qty=qty;last.price=price}
+      continue;
+    }
+    if(DISC.test(l)){if(pm&&last)last.discount=r2(last.discount+Math.abs(pnum(pm[1])));continue}
+    if(pm){
+      const name=l.replace(PRICE,'').replace(TAX,'').trim();
+      if(!name||/^(IVA|NIF|NRO|TEL|ATCUD)\b/i.test(name)){continue}
+      last={id:uid(),name,label:title(name),qty:1,price:pnum(pm[1]),discount:0,who:'s'};R.items.push(last);pending=null;continue;
+    }
+    if(/:$/.test(l)||/^IVA\b|DECRETO|^NIF|^NRO/i.test(l)){pending=null;continue}
+    if(/[A-Za-z]{3}/.test(l))pending=l.replace(TAX,'').trim();
+  }
+  // subtotal line found but its figure unreadable: work it out from total + what came off after it
+  if(R.subGuess&&R.total!=null)R.subtotal=r2(R.total+R.adjustments.reduce((s,a)=>s+a.amount,0));else delete R.subGuess;
+  return R;
+}
+
+// Photos: if the items miss the subtotal by what one misread digit explains (0/9, 3/8, 1/7…), fix that price and flag it.
+const LOOKALIKE={0:'986',9:'08',8:'0369',3:'8',6:'580',5:'63',1:'74',7:'1',4:'1'};
+export function fixDigits(R){
+  if(R.subtotal==null)return;
+  const cents=v=>Math.round(v*100),diff=R.items.reduce((s,i)=>s+cents(i.price),0)-cents(R.subtotal);
+  if(!diff)return;
+  const hits=[];
+  for(const it of R.items){
+    const s=String(cents(it.price));
+    for(let k=0;k<s.length;k++)for(const d of LOOKALIKE[s[k]]||''){
+      const alt=+(s.slice(0,k)+d+s.slice(k+1));if(cents(it.price)-alt===diff)hits.push([it,alt/100]);
+    }
+  }
+  if(hits.length===1){const [it,p]=hits[0];it.fixed=it.price;it.price=p}
+  else for(const [it] of hits)it.suspect=true;
+}
+
+const SAMPLE_TEXT=`CONTINENTE
+Nro:FS AJL204/068198 05/12/2026 15:42
+IVA DESCRICAO VALOR
+Mercearia Doce:
+(C) SOMBRINHAS CHOC REGINA NATAL 35 1,29
+POUPANCA 0,50
+Soft Drinks:
+(C) MONSTER VIKING BERRY LT 50CL
+2 X 1,74 3,48
+(C) CERV SB STOUT TP 15X 20CL 7,45
+POUPANCA 2,54
+(B) AGUA C/G.NAT.PEDRAS SALG.PET 1 0,69
+POUPANCA 0,64
+Taras e Valor de Deposito:
+NS VALOR DE DEPOSITO UN
+3 X 0,10 0,30
+IVA Nao sujeito - Decreto-Lei n.o 152-D/2017, de 11/12
+Laticinios/Beb. Veg.:
+(A) OVOS AR LIVRE CLASS M/L CNT 1DZ 3,45
+Padaria:
+(A) BOLO MAR SCHAR S/GLUTEN 250G 4,99
+Cultura:
+(C) FAZ CONTA BANCADA DE FERRAMENTA 17,99
+DESCONTO DIRETO 12,00
+Petfood and Care:
+(C) ABS GATO CNT PET PREM AGL PERF 13,99
+Casa-Cozinha/Lavand:
+(C) SACO PLAS RE CNT 0,10
+SUBTOTAL 53,73
+Desconto Cartao Utilizado 13,69
+TOTAL A PAGAR 40,04`;
+export function sample(){const R=parseReceipt(SAMPLE_TEXT);'sasbsssass'.split('').forEach((w,i)=>R.items[i]&&(R.items[i].who=w));R.sample=true;delete R.raw;return R}
+// "no receipt": what's left after removing one
+export const noReceipt=()=>({store:'',date:'',currency:'EUR',subtotal:null,total:null,items:[],adjustments:[],raw:'',none:true});

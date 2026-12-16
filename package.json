@@ -1,0 +1,14 @@
+{
+  "name": "receipt-splitter",
+  "private": true,
+  "type": "module",
+  "description": "Developer tools only: the app itself needs no build and no npm packages.",
+  "scripts": {
+    "lint": "eslint .",
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.0",
+    "globals": "^16.0.0"
+  }
+}

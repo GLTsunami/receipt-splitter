@@ -1,0 +1,42 @@
+// Moving between the three pages, with a slide when motion is allowed.
+import {renderLedger} from './expenses.js';
+import {foldSaved, renderRcs} from './split.js';
+import {$, calm} from '../util.js';
+
+// ----- views -----
+// three pages: home (the start), expenses, and splitting a receipt. Links inside the split page
+// (like #owe) keep it open.
+let view='',slideN=0;
+const ORDER={home:0,ledger:1,split:2};
+export function route(){
+  const h=location.hash,v=h==='#expenses'?'ledger':!h||h==='#'||h==='#home'?'home':'split';
+  const from=view,swap=()=>{
+    for(const id of ['home','ledger','split'])$('#'+id).hidden=v!==id;
+    $('#mini').hidden=v!=='split';
+    // leaving the Split page folds a saved receipt, so coming back shows the list, not one receipt open
+    if(from==='split'&&v!=='split')foldSaved();
+    if(v==='split'&&from&&from!=='split')renderRcs();
+    for(const a of document.querySelectorAll('.views a'))if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+    if(from&&from!==v)scrollTo(0,0);
+    view=v;renderLedger();movePill(!from);
+  };
+  if(!from||from===v||calm()||document.hidden){swap();return}
+  // pages further right in the switcher come in from the right; going back, from the left
+  const back=ORDER[v]<ORDER[from],root=document.documentElement,mine=++slideN;
+  root.classList.toggle('back',back);
+  // a slide cut short by the next one mustn't clear the direction the next one just set
+  // if the slide can't run (the app went to the background mid-way), still change the page
+  if(document.startViewTransition){let done=false;const go=()=>{if(!done){done=true;swap()}};
+    setTimeout(go,400);   // no frames being drawn: don't wait for them
+    try{const t=document.startViewTransition(go);t.updateCallbackDone.catch(go);t.finished.catch(()=>{}).finally(()=>{go();if(mine===slideN)root.classList.remove('back')})}catch(e){go()}}
+  else{swap();const el=$('#'+v);el.classList.remove('in-l','in-r');void el.offsetWidth;el.classList.add(back?'in-l':'in-r');root.classList.remove('back')}
+}
+function movePill(instant){
+  const a=document.querySelector('.views a[aria-current=page]'),p=$('#pill');if(!a)return;
+  if(instant)p.style.transition='none';
+  p.style.width=a.offsetWidth+'px';p.style.transform=`translateX(${a.offsetLeft}px)`;
+  if(instant){void p.offsetWidth;p.style.transition=''}
+}
+addEventListener('resize',()=>movePill(true));
+document.fonts&&document.fonts.ready.then(()=>movePill(true));
+addEventListener('hashchange',route);

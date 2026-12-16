@@ -34,10 +34,26 @@ Used on phones (mainly Android) and on PC.
 
 ## Files
 
-- `index.html`: the whole app (HTML, CSS, JS in one classic script). Big; use Grep to find things.
-- `sw.js`: service worker, cache-first, `VERSION` and `FILES`.
+- `index.html`: the page's markup only. `css/app.css`: all the styles. `js/theme.js`: the theme,
+  a classic script in `<head>` so it applies before the page draws.
+- `js/`: the app as ES modules, no build step (browsers load them as they are). `js/main.js` starts it.
+  - `js/engines/`: the logic, with no page or storage access, so it can be tested in Node:
+    `receipt.js` (reading receipts), `split.js` (`calc(R,o)`), `ledger.js` (balance, categories, monthly
+    copies, item memory, checking outside data), `splitwise.js` (CSV import), `files.js` (pdf.js,
+    Tesseract, the receipt picture; browser only), `pics.js` (the IndexedDB picture store).
+  - `js/state.js`: `S`, `LG`, `SYNC` and saving. Each is one object, changed in place and never
+    replaced (an imported binding can't be reassigned).
+  - `js/ui/`: one module per page or window (`split`, `expenses`, `home`, `editor`, `account`, `welcome`,
+    `backup`, `splitwise`, `router`, `theme-picker`, `pictures`, `feedback`).
+  - `js/util.js`: small helpers (`$`, `esc`, `r2`, `norm`, `calm`, dates).
+  - Engines get what they work on as arguments (`balance(live())`, `applyMemory(R,live())`,
+    `dueCopies(entries,today)`, `ocr(blobs,say)`), so keep page and state access in `js/ui/`.
+  - A `let` another module needs to change stays in its module behind a function (e.g. `showRc`,
+    `foldSaved` in `ui/split.js`).
+- `sw.js`: service worker, cache-first, `VERSION` and `FILES` (every file in `css/` and `js/` is listed).
 - `sync.js`: Firebase side (ES module, `window.RSSync`); talks to the app through `window.RSApp`
-  (defined in index.html).
+  (defined in `js/ui/account.js`). It loads after `js/main.js`.
+- `package.json`, `eslint.config.js`, `tests/`: developer tools only; the app needs no npm packages.
 - `firebase-config.js`: Firebase project settings (null config = sync off).
 - `firestore.rules`: access rules (see above).
 - `manifest.webmanifest`, icons; `vendor/`: pdf.js, Tesseract and its Portuguese data, Firebase.
@@ -100,6 +116,10 @@ Used on phones (mainly Android) and on PC.
   is split by items, and keeps Delete in the "⋯" menu, away from Save.
 
 ## Testing
+
+- `npm install` once, then `npm run lint` (ESLint: no undefined or unused names, no writes to imports)
+  and `npm test` (engine unit tests in `tests/`, including the Continente sample). Run both before
+  committing. Add a test in `tests/` when an engine changes or a receipt reads wrong.
 
 - Serve the folder over http (a service worker doesn't run from `file://`), for example
   `npx serve .` or `python -m http.server 8766`, and open it in the browser pane.
