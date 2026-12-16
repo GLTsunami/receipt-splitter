@@ -1,6 +1,6 @@
 ﻿// Saves the whole app on the device so it works with no internet.
 // Bump VERSION whenever any file changes, so devices pick up the new copy.
-const VERSION = 'receipt-splitter-v20';
+const VERSION = 'receipt-splitter-v21';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'sync.js', 'firebase-config.js',
@@ -18,10 +18,28 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    const old = (await caches.keys()).filter(k => k !== VERSION);
+    const old = (await caches.keys()).filter(k => k !== VERSION && k !== SHARED);
     await Promise.all(old.map(k => caches.delete(k)));
     await self.clients.claim();
     if (old.length) for (const c of await self.clients.matchAll()) c.postMessage('updated');
+  })());
+});
+
+// A PDF or photo shared to the app from another app (Android's share menu) arrives here. It is kept
+// for a moment in a cache of its own, and the app opens on the Split page and reads it from there.
+const SHARED = 'receipt-splitter-shared';
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'POST' || u.origin !== self.location.origin || !u.pathname.endsWith('/share-target')) return;
+  e.respondWith((async () => {
+    try {
+      const form = await e.request.formData(), files = form.getAll('receipt').filter(f => f && typeof f !== 'string');
+      const c = await caches.open(SHARED);
+      for (const k of await c.keys()) await c.delete(k);
+      await Promise.all(files.slice(0, 8).map((f, i) => c.put(new Request(`./shared/${i}`), new Response(f, { headers: {
+        'content-type': f.type || 'application/octet-stream', 'x-name': encodeURIComponent(f.name || `receipt-${i}`) } }))));
+    } catch (err) {}
+    return Response.redirect('./#split-shared', 303);
   })());
 });
 

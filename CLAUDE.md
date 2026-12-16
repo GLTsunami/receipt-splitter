@@ -54,10 +54,24 @@ Used on phones (mainly Android) and on PC.
   receipt or invoice, Portuguese and English). `rscore()` keeps the one whose items add up to the
   receipt's own subtotal or total, with clean item names. When a receipt reads wrong, add a test case
   for it rather than special-casing one shop. Photos also go through `fixDigits` (misread digits).
-- **Ledger entries:** expense `{id,type:'expense',desc,amount,date,paidBy,method,owe:{a,b},val,items?,itemsOwe?,pct?,rc?,by?,created,updated,deleted}`,
+- **Ledger entries:** expense `{id,type:'expense',desc,amount,date,paidBy,method,owe:{a,b},val,items?,itemsOwe?,pct?,rc?,cat?,rep?,src?,by?,created,updated,deleted}`,
   payment `{type:'payment',from,amount,...}`. Deleting sets `deleted` (soft, with undo). `rc` is the
   full receipt so either phone can reopen it exactly as split. `cleanEntry`/`cleanRc` check every
   field of anything coming from outside (sync, backups, imports).
+- **Categories:** `cat` is one of `CATS` (groc, eat, home, bills, trans, fun, health, other). `catOf(e)` uses
+  it, or guesses from the description (`guessCat`); Splitwise imports map Splitwise's category (`swCat`).
+- **Monthly expenses:** `rep:'YYYY-MM'` on an expense is the first month to copy it into. `runRepeats()`
+  makes each month's copy with id `<id>r<YYYYMM>` and `src` = the original, so both phones make the same
+  one and a deleted copy (tombstone) isn't made again. With a shared list it waits until the server has
+  answered once. Unticking "Repeats every month" (on the original or any copy) removes `rep`.
+- **Item memory:** `applyMemory(R)` sets each newly read item to whoever had it most often in saved
+  receipts (matched on the item name without case or accents; ties stay shared), marked "as last time".
+- **Sharing into the app:** `share_target` in the manifest posts to `./share-target`; `sw.js` keeps the
+  files in the `receipt-splitter-shared` cache and opens `#split-shared`, where the page reads them.
+  "Take a photo" (`capture`) shows on touch screens only.
+- **Invites:** the link is `#join-<code>?a=<name>&b=<name>&i=<who sent it>`. The person invited gets no
+  tour, is greeted by name with one Google button, and sees the balance once joined. Older links without
+  the names still work. On first run without an invite, the tour is followed by "Who's splitting?" (names).
 - **Sync:** Firestore `households/{hid}/entries`, merged by id, newer `updated` wins, never deletes
   locally. One household = the two people; the second joins once with an invite link.
 - **Receipt pictures:** a small grey WebP/JPEG (under 160 KB) of each receipt read, kept in IndexedDB
@@ -72,13 +86,16 @@ Used on phones (mainly Android) and on PC.
 - **Windows:** forms and the receipt picture are `<dialog>`s opened with `showModal()`, so they stack
   above each other and the page behind can't scroll (`html:has(dialog[open])`). A toast sits under
   an open dialog and can't be seen: show messages inside the dialog instead.
-- **Pages:** Home, Expenses (`#ledger`, search and filters, compact summary tiles, months that fold
+- **Pages:** Home (balance, Split a receipt and Add expense, this month by category, the four latest),
+  Expenses (`#ledger`, search and filters, compact summary tiles, months that fold
   and stay folded, a saved receipt's picture at the top of its expense window), Split receipt
   (`#split`: list of receipts, saved ones folded by default, totals panel, mobile bottom bar with
   "Add to expenses"). Page changes slide with View Transitions, with a fallback when they can't run.
   Anything fixed or sticky (the Split bottom bar `#mini`, the Expenses search bar `.find`) has its own
   `view-transition-name` and slides with its page; a blur (`backdrop-filter`) is switched off while a
   slide runs, or it leaves a blurred strip over the incoming page.
+  The expense window shows a receipt's items first, tucks the ways of splitting behind "Change" when it
+  is split by items, and keeps Delete in the "⋯" menu, away from Save.
 
 ## Testing
 

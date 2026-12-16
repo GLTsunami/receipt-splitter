@@ -17,9 +17,15 @@ const INVITE = 'receipt-splitter-invite', HOUSE = 'receipt-splitter-household:';
 const store = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } },
   set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} }, del: k => { try { localStorage.removeItem(k) } catch (e) {} } };
 
-// An invite link ends in #join-<code>. Keep the code until the person has signed in.
-const inv = location.hash.match(/^#join-([A-Za-z0-9]{10,40})$/);
-if (inv) { store.set(INVITE, inv[1]); history.replaceState(null, '', location.pathname + '#expenses'); dispatchEvent(new HashChangeEvent('hashchange')); }
+// An invite link ends in #join-<code>, then the two names and who sent it (?a=…&b=…&i=a), so the
+// person invited is greeted by name before signing in. Keep the code until they have signed in.
+const inv = location.hash.match(/^#join-([A-Za-z0-9]{10,40})(?:\?(.*))?$/);
+if (inv) {
+  store.set(INVITE, inv[1]);
+  try { const q = new URLSearchParams(inv[2] || ''), a = (q.get('a') || '').slice(0, 20), b = (q.get('b') || '').slice(0, 20);
+    if (a && b) A.invited({ a, b, i: q.get('i') === 'b' ? 'b' : 'a' }); } catch (e) {}
+  history.replaceState(null, '', location.pathname + '#home'); dispatchEvent(new HashChangeEvent('hashchange'));
+}
 
 let auth, db, user = null, hid = null, members = 0, me = null, meta = null, reconciled = false, unsub = [], namesTimer = 0;
 
@@ -120,7 +126,7 @@ async function create(names) {
 }
 
 async function join(code) {
-  code = String(code || '').trim().replace(/^.*#join-/, '');
+  code = String(code || '').trim().replace(/^.*#join-/, '').replace(/\?.*$/, '');
   if (!/^[A-Za-z0-9]{10,40}$/.test(code)) return send({ state: 'nohousehold', who: who(), error: 'That isn\'t an invite code.' });
   if (!online()) return send({ state: 'nohousehold', who: who(), error: 'You need internet to join a shared list.' });
   send({ state: 'loading', who: who() });
@@ -154,7 +160,8 @@ window.RSSync = {
     catch (e) { send({ state: 'signedout', error: errText(e) }); } },
   signOut: async () => { stop(); await signOut(auth); },
   create, join,
-  inviteLink: () => hid ? `${location.origin}${location.pathname}#join-${hid}` : '',
+  inviteLink: () => { if (!hid) return ''; const n = A.names(), q = new URLSearchParams({ a: n.a, b: n.b, i: me || 'a' });
+    return `${location.origin}${location.pathname}#join-${hid}?${q}`; },
   put: e => { if (hid) setDoc(doc(entries(), e.id), clean(e)).catch(err => status({ error: errText(err) })); },
   putPic: async (id, blob) => { if (!hid) throw new Error('not shared'); await setDoc(doc(pics(), id), { data: await toB64(blob), type: blob.type, created: Date.now() }); },
   getPic: async id => { if (!hid) return null; const s = await getDoc(doc(pics(), id)); if (!s.exists()) return null; const d = s.data(); return fromB64(d.data, d.type); },
