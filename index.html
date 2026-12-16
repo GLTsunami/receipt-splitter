@@ -745,7 +745,54 @@ const QTY=/^(\d+(?:[.,]\d+)?)\s*(?:KG|UN|L)?\s*[X×x]\s*(\d+[.,]\d{2,3})(?:\s*(?
 const DISC=/^(POUPAN|DESCONTO|DESC\.|PROMO|OFERTA|REDU[CÇ]|CUP[AÃ]O|VANTAGEM)/i;
 const TAX=/^(?:[(\[{][A-Za-z0-9]{1,2}[)\]}]|NS)\s+/;
 function clean(l){return l.replace(/(\d)\s*[,.]\s+(\d{2})(?!\d)/g,'$1,$2').replace(/\s+/g,' ').trim()}
+// Continente-style receipts come first; Uber Eats and other delivery or online receipts (a list of
+// "1 Name €9.99" lines, an item subtotal, then fees and discounts) have a reader of their own, also
+// tried whenever the first one finds no items.
 function parseReceipt(text){
+  const online=/uber\s*eats|item subtotal|subtotal (?:dos|de) (?:itens|artigos)|here'?s your receipt for|recibo (?:de|do|da|para)/i.test(text);
+  if(online){const R=parseOnline(text);if(R.items.length)return R}
+  const R=parseShop(text);if(R.items.length)return R;
+  const G=parseOnline(text);return G.items.length?G:R;
+}
+const MON={jan:1,feb:2,fev:2,mar:3,apr:4,abr:4,may:5,mai:5,jun:6,jul:7,aug:8,ago:8,sep:9,set:9,oct:10,out:10,nov:11,dec:12,dez:12};
+// "Dec 15, 2026", "15 Dec 2026", "15 de dezembro de 2026", "15/12/2026"
+function textDate(L){
+  for(const l of L){let m=l.match(/\b([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})\b/);
+    if(m&&MON[m[1].toLowerCase()])return `${m[3]}-${String(MON[m[1].toLowerCase()]).padStart(2,'0')}-${m[2].padStart(2,'0')}`;
+    m=l.match(/\b(\d{1,2})\.?\s+(?:de\s+)?([A-Za-z]{3})[a-zç]*\.?\s+(?:de\s+)?(20\d{2})\b/i);
+    if(m&&MON[m[2].toLowerCase()])return `${m[3]}-${String(MON[m[2].toLowerCase()]).padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+    m=l.match(/\b(\d{2})[\/.-](\d{2})[\/.-](20\d{2})\b/);if(m)return `${m[3]}-${m[2]}-${m[1]}`}
+  return '';
+}
+// €9.99, -€3.40, 9,99 €, -3,40 € at the end of a line
+const OPRICE=/(?:(-?)\s*€\s*(\d{1,5}[.,]\d{2})|(-?\d{1,5}[.,]\d{2})\s*(?:€|EUR))\s*$/;
+const oamt=m=>m[2]!=null?(m[1]?-1:1)*pnum(m[2]):pnum(m[3]);
+function parseOnline(text){
+  const L=text.split(/\r?\n/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const R={store:'',date:textDate(L),currency:'EUR',subtotal:null,total:null,items:[],adjustments:[],raw:text.trim()};
+  const sm=text.match(/receipt for\s+(.+?)\s*\.?\s*$/im)||text.match(/recibo\s+(?:de|do|da|para)\s+(?:a\s+|o\s+)?(?:sua\s+encomenda\s+(?:de|do|da|em)\s+)?(.+?)\s*\.?\s*$/im);
+  R.store=(sm?sm[1]:/uber\s*eats/i.test(text)?'Uber Eats':'').slice(0,60);
+  let phase='items';
+  for(const l of L){
+    if(/^(payments?|pagamentos?|payment method|m[ée]todo de pagamento)\b/i.test(l))break;   // how it was paid, not what
+    const pm=l.match(OPRICE);if(!pm)continue;
+    const amt=oamt(pm),name=l.replace(OPRICE,'').trim();
+    if(/^total\b/i.test(name)){if(R.total==null)R.total=Math.abs(amt);continue}
+    if(/sub-?\s?total/i.test(name)){R.subtotal=Math.abs(amt);phase='after';continue}
+    if(!name||!/\p{L}{2}/u.test(name))continue;           // a lone figure, like the savings badge
+    if(phase==='after'){
+      // after the item subtotal: fees add to the bill, discounts and promotions take off it
+      if(amt<0)R.adjustments.push({label:name.slice(0,60),amount:r2(-amt),kind:'discount',on:true});
+      else if(amt>0)R.adjustments.push({label:name.slice(0,60),amount:r2(-amt),kind:'fee',on:true});
+      continue;
+    }
+    if(amt<0){const last=R.items.at(-1);if(last)last.discount=r2(last.discount-amt);continue}
+    const q=name.match(/^(\d{1,2})\s*[x×]?\s+(.+)$/i);
+    R.items.push({id:uid(),name:q?q[2]:name,label:(q?q[2]:name).slice(0,120),qty:q?+q[1]:1,price:r2(amt),discount:0,who:'s'});
+  }
+  return R;
+}
+function parseShop(text){
   const L=text.split(/\r?\n/).map(clean).filter(Boolean);
   const R={store:'',date:'',currency:'EUR',subtotal:null,total:null,items:[],adjustments:[],raw:text.trim()};
   const st=L.slice(0,4).find(l=>/^[A-Za-zÀ-ú][A-Za-zÀ-ú .&'-]{2,30}$/.test(l));R.store=st?title(st):'';
@@ -754,7 +801,8 @@ function parseReceipt(text){
   let last=null,pending=null,phase='items';
   for(;i<L.length;i++){
     const l=L[i],up=l.toUpperCase(),pm=l.match(PRICE);
-    if(/^TOTAL\b/.test(up)&&!/DESCONTOS|POUPAN/.test(up)){if(pm)R.total=pnum(pm[1]);break}
+    // the total ends the receipt, unless it comes before any item (some print it at the top)
+    if(/^TOTAL\b/.test(up)&&!/DESCONTOS|POUPAN/.test(up)){if(pm)R.total=pnum(pm[1]);if(R.items.length)break;continue}
     if(/^SUB-?\s?TOTAL/.test(up)){if(pm)R.subtotal=pnum(pm[1]);else R.subGuess=true;phase='after';continue}
     if(phase==='after'){
       if(pm&&/DESC|SALDO|CART|VALE|CUP|UTILIZ/.test(up))R.adjustments.push({label:title(l.replace(PRICE,'').trim()),amount:Math.abs(pnum(pm[1])),kind:/CART|SALDO|VALE|UTILIZ/.test(up)?'payment':'discount',on:!/CART|SALDO|VALE|UTILIZ/.test(up)});
@@ -907,13 +955,13 @@ function renderTotals(){
   if(R.subtotal!=null){const ok=Math.abs(c.gross-R.subtotal)<.01;ck.push([(ok?'Items match the receipt subtotal':`Items add up to ${fmt(c.gross)}, receipt says ${fmt(R.subtotal)}. Check for a missed or misread line`)+(R.subGuess?' (worked out from the total)':''),fmt(R.subtotal),!ok])}
   else ck.push(['Items before savings',fmt(c.gross)]);
   if(c.sav)ck.push([`Savings on items${S.savings?'':' (ignored)'}`,'−'+fmt(c.sav)]);
-  for(const a of R.adjustments)ck.push([a.label+(c.usePaid||a.on?'':' (not split)'),'−'+fmt(a.amount)]);
-  if(R.total!=null)ck.push(['Paid at the till',fmt(R.total)]);
+  for(const a of R.adjustments)ck.push([a.label+(c.usePaid||a.on?'':' (not split)'),a.amount<0?'+'+fmt(-a.amount):'−'+fmt(a.amount)]);
+  if(R.total!=null)ck.push([R.adjustments.some(a=>a.kind==='fee')?'Total paid':'Paid at the till',fmt(R.total)]);
   else ck.push(['No total found on the receipt: splitting the items',fmt(c.total),!!R.raw]);
   ck.push([c.usePaid?'Total to split (what was paid)':'Total to split (cost after savings)',fmt(c.total)]);
   $('#chk').innerHTML=ck.map(([l,v,w])=>`<li${w?' class="warn"':''}><span>${esc(l)}</span><span>${esc(v)}</span></li>`).join('');
   $('#basis').innerHTML=c.paid==null?'':[['paid',`What you paid at the till (${fmt(c.paid)})`,'Matches the receipt total. Each person pays in proportion to their items.'],['cost',`The real cost after savings (${fmt(c.cost)})`,'Savings that go back onto your loyalty card count as money back, so the split comes out lower than the till total.']].map(([v,l,s])=>`<label class="opt"><input type="radio" name="basis" value="${v}"${(c.usePaid?'paid':'cost')===v?' checked':''}><span>${esc(l)}<small>${s}</small></span></label>`).join('');
-  $('#adjs').innerHTML=c.usePaid?'':R.adjustments.map((a,i)=>`<label class="opt"><input type="checkbox" data-adj="${i}"${a.on?' checked':''}><span>Take ${esc(a.label)} (${esc(fmt(a.amount))}) off the total<small>${a.kind==='payment'?'Looks like a balance or voucher used to pay. That is a way of paying, not a saving, so it is usually left off.':'A discount on the whole basket, shared in proportion to each person\'s items.'}</small></span></label>`).join('');
+  $('#adjs').innerHTML=c.usePaid?'':R.adjustments.map((a,i)=>`<label class="opt"><input type="checkbox" data-adj="${i}"${a.on?' checked':''}><span>${a.amount<0?`Add ${esc(a.label)} (${esc(fmt(-a.amount))}) to the total`:`Take ${esc(a.label)} (${esc(fmt(a.amount))}) off the total`}<small>${a.kind==='fee'?'A fee on the whole order, shared in proportion to each person\'s items.':a.kind==='payment'?'Looks like a balance or voucher used to pay. That is a way of paying, not a saving, so it is usually left off.':'A discount on the whole basket, shared in proportion to each person\'s items.'}</small></span></label>`).join('');
   $('#sav').checked=S.savings;$('#pct').value=S.pct;$('#pctl').textContent=`${nm('a')} ${S.pct}% · ${nm('b')} ${100-S.pct}%`;
   // the panel says which receipt it is showing, and slides its numbers in when that changes
   const k=selKey(),as=$('#asel'),day=saved?saved.date:R.date,dt=day?new Date(day+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short'}):'';
@@ -1466,7 +1514,7 @@ function cleanRc(r){
   const n=v=>v==null||v===''||!isFinite(+v)?null:r2(+v),s=(v,m)=>String(v==null?'':v).slice(0,m);
   return {store:s(r.store,60),date:/^\d{4}-\d\d-\d\d$/.test(r.date)?r.date:'',currency:/^[A-Z]{3}$/.test(r.currency)?r.currency:'EUR',subtotal:n(r.subtotal),total:n(r.total),
     items:r.items.slice(0,400).map(i=>({id:s(i&&i.id,40)||uid(),label:s(i&&i.label,120)||'Item',qty:n(i&&i.qty)||1,price:n(i&&i.price)||0,discount:n(i&&i.discount)||0,who:['a','b','s'].includes(i&&i.who)?i.who:'s'})),
-    adjustments:(Array.isArray(r.adjustments)?r.adjustments:[]).slice(0,20).map(a=>({label:s(a&&a.label,60)||'Adjustment',amount:n(a&&a.amount)||0,kind:a&&a.kind==='payment'?'payment':'discount',on:!!(a&&a.on)})),
+    adjustments:(Array.isArray(r.adjustments)?r.adjustments:[]).slice(0,20).map(a=>({label:s(a&&a.label,60)||'Adjustment',amount:n(a&&a.amount)||0,kind:['payment','fee'].includes(a&&a.kind)?a.kind:'discount',on:!!(a&&a.on)})),
     savings:r.savings!==false,basis:r.basis==='cost'?'cost':'paid'};
 }
 $('#impF').onchange=async e=>{
