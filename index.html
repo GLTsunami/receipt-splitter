@@ -184,10 +184,27 @@ button.hrow:hover{background:var(--card2)}
 .empty{padding:18px 0;color:var(--mute)}
 
 /* expenses */
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}
-.stat{min-height:136px}
-.pp{display:flex;justify-content:space-between;gap:10px;font-weight:650;font-size:17px;margin-top:6px}
-.pp+.pp{margin-top:2px}
+/* three small tiles in a row: a figure each, nothing that needs the room of a full card */
+.stats{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:10px}
+.stat{min-width:0;padding:12px 14px;display:flex;flex-direction:column}
+.stat .lbl{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.stat .val{font-size:clamp(19px,2.6vw,26px);margin:3px 0 1px;overflow-wrap:normal;white-space:nowrap}
+.stat .sub{font-size:12.5px;line-height:1.35}
+#balS{margin-top:2px}
+@media(max-width:719px){#balS{display:none}}
+/* phones: the balance as one slim row (figure left, who owes whom right), the month's two tiles side by side under it */
+@media(max-width:519px){
+  .stats{grid-template-columns:1fr 1fr}
+  .stats .stat:first-child{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center}
+  .stats .stat:first-child .lbl{grid-column:1}
+  .stats .stat:first-child .val{grid-column:1;grid-row:2}
+  #balL{grid-column:2;grid-row:1/3;justify-self:end;text-align:right;font-size:14px;color:var(--ink)}
+}
+.pp{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-weight:650;font-size:13.5px;margin-top:4px;min-width:0}
+.pp span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp span:last-child{white-space:nowrap}
+.pp+.pp{margin-top:1px}
+#stP{max-width:260px}
 .pp .a{color:var(--a)}.pp .b{color:var(--b)}
 .mon{margin-top:16px;padding:4px 20px 6px}
 .mh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 16px;padding:12px 0 10px;border-bottom:1px solid var(--line)}
@@ -597,7 +614,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
   <div class="stats">
     <div class="card stat" aria-live="polite"><span class="lbl">Balance</span><b class="val" id="balV"></b><span class="sub" id="balL"></span><span class="sub" id="balS"></span></div>
     <div class="card stat"><span class="lbl" id="stML">Spent this month</span><b class="val" id="stM"></b><span class="sub" id="stMs"></span></div>
-    <div class="card stat"><span class="lbl">Paid this month</span><div id="stP"></div></div>
+    <div class="card stat"><span class="lbl" id="stPL">Paid this month</span><div id="stP"></div></div>
   </div>
   <div class="find" id="find">
     <label class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
@@ -1432,7 +1449,8 @@ function rcOfEntry(e){const r=e.rc;
   R.savedId=e.id;
   return {R,set:{paidBy:e.paidBy,pct:e.pct!=null?e.pct:50,savings:r?r.savings:S.savings,basis:r?r.basis:'paid'}};
 }
-let rcOpen=true,rcMore=8,rcKey='',rcSel,rcScroll=false;
+// a receipt being worked on opens unfolded; an already saved one starts folded
+let rcOpen=!S.receipt.savedId,rcMore=8,rcKey='',rcSel,rcScroll=false;
 function pickRc(k){
   const cur=S.receipt;
   if(k===selKey()){rcOpen=!rcOpen;renderRcs();return}
@@ -1580,7 +1598,8 @@ function renderLedger(){
   $('#navBal').textContent=B.settled?'':efmt(B.abs);
   // this month at a glance
   const mk=today().slice(0,7),mx=ex.filter(e=>e.date.slice(0,7)===mk),mt=mx.reduce((s,e)=>s+e.amount,0),mpa=mx.filter(e=>e.paidBy==='a').reduce((s,e)=>s+e.amount,0);
-  $('#stML').textContent='Spent in '+new Date().toLocaleDateString(undefined,{month:'long'});
+  const mon=new Date().toLocaleDateString(undefined,{month:'short'}).replace(/\.$/,'');
+  $('#stML').textContent='Spent in '+mon;$('#stPL').textContent='Paid in '+mon;
   $('#stM').textContent=efmt(mt);$('#stMs').textContent=`${mx.length} expense${mx.length===1?'':'s'}`;
   $('#stP').innerHTML=['a','b'].map(w=>`<div class="pp"><span class="${w}">${esc(nm(w))}</span><span>${esc(efmt(w==='a'?mpa:mt-mpa))}</span></div>`).join('');
   const groups=new Map(),FL=L.filter(fpass);
@@ -2168,6 +2187,9 @@ function route(){
   const from=view,swap=()=>{
     for(const id of ['home','ledger','split'])$('#'+id).hidden=v!==id;
     $('#mini').hidden=v!=='split';
+    // leaving the Split page folds a saved receipt, so coming back shows the list, not one receipt open
+    if(from==='split'&&v!=='split'&&S.receipt.savedId&&rcOpen)rcOpen=false;
+    if(v==='split'&&from&&from!=='split')renderRcs();
     for(const a of document.querySelectorAll('.views a'))if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
     if(from&&from!==v)scrollTo(0,0);
     view=v;renderLedger();movePill(!from);
