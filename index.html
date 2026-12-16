@@ -904,6 +904,9 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const r2=n=>Math.round((+n||0)*100)/100;
 const uid=()=>Math.random().toString(36).slice(2,9);
 const pnum=v=>{const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isFinite(n)?r2(n):0};
+// lower case without accents, for matching ("agua" finds "Água")
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const title=s=>s.toLowerCase().replace(/(^|[\s\/(.-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
 
 // ---------- receipt parser (works on PDF text and on OCR text) ----------
@@ -941,7 +944,6 @@ function rscore(R){
 }
 
 // ----- the general reader -----
-const gnorm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 // an amount at the end of a line: 1.234,56  1,234.56  12,50 €  €12.50  -3,40  3,40-  $9.99  £4.00, maybe followed by a tax code (A, (B), 23%)
 const GCUR='(?:€|EUR|\\$|USD|£|GBP)';
 const GAMT=new RegExp(`(?<![\\d.,])((?:[-−–]\\s*)?${GCUR}?\\s*(?:[-−–]\\s*)?\\d{1,3}(?:[ .,\\u00a0\\u202f]\\d{3})*[.,]\\d{2}(?:\\s*${GCUR})?(?:\\s*[-−–])?)(?:\\s+(?:[A-Z]|\\([A-Z0-9]{1,2}\\)|\\d{1,2}(?:[.,]\\d{1,2})?\\s*%))?\\s*$`);
@@ -962,15 +964,15 @@ function parseGeneric(text){
   // the store: the first short name-like line at the top ("WORTEN - Equipamentos…" gives Worten, "Amazon.com order #1" Amazon.com)
   for(const l of L.slice(0,6)){
     const c=l.split(/\s+[-–|]\s+|,|\s+(?:order|encomenda|pedido)\b|\s+#/i)[0].trim();
-    if(/^\p{L}[\p{L}\d .&'’()]{1,40}$/u.test(c)&&!G_JUNK.test(gnorm(c))&&!textDate([c])&&!/^(fatura|factura|invoice|recibo|receipt|talao|venda|items?|artigos?|descri|qtd|qty|price|preco|data|date|mesa|obrigad|thank|cliente|customer|morada|address)/.test(gnorm(c))){
+    if(/^\p{L}[\p{L}\d .&'’()]{1,40}$/u.test(c)&&!G_JUNK.test(norm(c))&&!textDate([c])&&!/^(fatura|factura|invoice|recibo|receipt|talao|venda|items?|artigos?|descri|qtd|qty|price|preco|data|date|mesa|obrigad|thank|cliente|customer|morada|address)/.test(norm(c))){
       R.store=c===c.toUpperCase()?title(c):c;break}
   }
   const C=[];let pending=null,pendAt=-9;
   L.forEach((l,i)=>{
     const m=l.match(GAMT);
-    if(!m){if(/\p{L}{3}/u.test(l)&&!G_JUNK.test(gnorm(l))&&!/:$/.test(l)){pending=l;pendAt=i}return}
+    if(!m){if(/\p{L}{3}/u.test(l)&&!G_JUNK.test(norm(l))&&!/:$/.test(l)){pending=l;pendAt=i}return}
     const amt=gnum(m[1]);if(amt==null)return;
-    let name=l.slice(0,m.index).trim();const n0=gnorm(name);
+    let name=l.slice(0,m.index).trim();
     // numbers left of the amount: "2 x 1,99", "2 1,99 23%" (a table's quantity and unit price)
     let qty=1;const qx=name.match(/(\d+(?:[.,]\d+)?)\s*(?:un|uni|und|kg|l|pcs?)?\s*[x×*]\s*\d+[.,]\d{2,3}/i);
     if(qx)qty=pnum(qx[1]);
@@ -982,7 +984,7 @@ function parseGeneric(text){
     // only figures (and units): they belong to the line above, e.g. a weighed item "0,856 kg x 1,29 €/kg"
     if(!/\p{L}{2}/u.test(name.replace(/\b(kg|un|uni|und|lt?|x|eur|gr?|ml|cl)\b|€\/?\p{L}*/giu,''))){
       if(pending&&pendAt===i-1&&!/%/.test(l)){name=pending;pending=null}else return}
-    const t=gnorm(name+' '+(m[0].match(/%/)?'%':''));
+    const t=norm(name+' '+(m[0].match(/%/)?'%':''));
     let kind='item';
     const notTot=/^total (?:de |do |da |dos |das )?(iva|vat|tax|desconto|poupanca|pontos|points|items?|artigos|savings?|quantidade|qty)/.test(t)||/\b(pontos|points|poupado|saved|poupou)\b/.test(t);
     if(G_SUB.test(t))kind='sub';
@@ -1173,8 +1175,7 @@ function sample(){const R=parseReceipt(SAMPLE_TEXT);'sasbsssass'.split('').forEa
 function blank(){return {names:{a:'Me',b:'Partner'},paidBy:'a',pct:50,savings:true,basis:'paid',receipt:sample()}}
 // "no receipt": what's left after removing one
 const noReceipt=()=>({store:'',date:'',currency:'EUR',subtotal:null,total:null,items:[],adjustments:[],raw:'',none:true});
-let S;
-try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=blank()}
+const S=blank();try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const hist=[];
 const snap=()=>{hist.push(JSON.stringify(S.receipt));if(hist.length>40)hist.shift();$('#undo').disabled=false};
@@ -1185,8 +1186,8 @@ const fmt=n=>{try{return new Intl.NumberFormat(undefined,{style:'currency',curre
 const fnum=n=>(+n).toFixed(2).replace('.',dec);
 const nm=w=>S.names[w]||(w==='a'?'Me':'Partner');
 
-// R and o (paidBy, pct, savings, basis) default to the receipt that's open; any other one can be worked out too
-function calc(R=S.receipt,o=S){
+// the split of receipt R with settings o (pct, savings, basis)
+function calc(R,o){
   const p=o.pct/100;let A=0,B=0,gross=0,sav=0,na=0,nb=0,ns=0;
   // nothing left to split: no items means nothing is owed, whatever the receipt's total said
   if(!R.items.length)return {gross:0,sav:0,total:0,a:0,b:0,na:0,nb:0,ns:0,cost:0,paid:R.total!=null?r2(R.total):null,usePaid:false,empty:true};
@@ -1224,7 +1225,7 @@ function renderList(){
 }
 
 function renderTotals(){
-  const c=calc(),R=S.receipt;
+  const c=calc(S.receipt,S),R=S.receipt;
   $('#la').textContent=nm('a');$('#lb').textContent=nm('b');
   $('#ta').textContent=fmt(c.a);$('#tb').textContent=fmt(c.b);
   const sh=c.ns?` + half of ${c.ns} shared`:'';
@@ -1265,7 +1266,7 @@ let aselK=null;
 const renderAll=()=>{renderList();renderTotals()};
 
 function summary(){
-  const c=calc(),R=S.receipt,payer=S.paidBy,other=payer==='a'?'b':'a';
+  const c=calc(S.receipt,S),R=S.receipt,payer=S.paidBy,other=payer==='a'?'b':'a';
   const line=it=>`  ${it.label||it.name}  ${fmt(it.price-(S.savings?it.discount:0))}`;
   const grp=(w,t)=>{const l=R.items.filter(i=>i.who===w);return l.length?`\n${t}:\n${l.map(line).join('\n')}`:''};
   return `${R.store||'Receipt'}${R.date?' · '+R.date:''} · ${fmt(c.total)}\n${nm('a')}: ${fmt(c.a)} · ${nm('b')}: ${fmt(c.b)}\n${nm(other)} owes ${nm(payer)} ${fmt(c[other])}\n`+grp('a',nm('a'))+grp('b',nm('b'))+grp('s',`Shared (${S.pct}/${100-S.pct})`);
@@ -1273,8 +1274,8 @@ function summary(){
 
 let tt;
 let toastFn=null;
-// toast(message, action?, label?): action true = undo the last receipt change, or a function of its own
-function toast(msg,act,label){$('#toastT').textContent=msg;toastFn=typeof act==='function'?act:act?undo:null;$('#toastU').textContent=label||'Undo';$('#toastU').hidden=!toastFn;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(hideToast,6000)}
+// toast(message, action?, label?): the action is a button on it (Undo unless labelled)
+function toast(msg,act,label){$('#toastT').textContent=msg;toastFn=typeof act==='function'?act:null;$('#toastU').textContent=label||'Undo';$('#toastU').hidden=!toastFn;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(hideToast,6000)}
 function hideToast(){$('#toast').classList.remove('on')}
 function showErr(m){const e=$('#err');e.textContent=m;e.classList.toggle('on',!!m)}
 // busy(on, title, detail, progress 0–1 or none for "working", step 0 open / 1 read text / 2 find items)
@@ -1291,7 +1292,7 @@ function busy(on,t,s,p,step){
   clearInterval(busyTm);
   if(on){
     if(!was){busyT0=Date.now();$('#busyW').textContent='';
-      const r=b.getBoundingClientRect();if(r.top>innerHeight-60||r.bottom<60)b.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
+      const r=b.getBoundingClientRect();if(r.top>innerHeight-60||r.bottom<60)b.scrollIntoView({block:'center',behavior:calm()?'auto':'smooth'})}
     // reassure when it takes a while
     const tick=()=>{const sec=(Date.now()-busyT0)/1000;$('#busyW').textContent=sec>25?'Still working. A long or blurry photo can take up to a minute.':sec>4?'This can take a little while. It is all read on this device, nothing is uploaded.':''};
     tick();busyTm=setInterval(tick,1000);
@@ -1309,13 +1310,14 @@ function toLines(items){
   return rows.map(r=>r.p.sort((a,b)=>a.x-b.x).map(p=>p.s.trim()).join(' ')).join('\n');
 }
 const canvasBlob=(cv,q)=>new Promise(ok=>cv.toBlob(ok,'image/jpeg',q||.9));
-async function readPdf(f,quiet){
+// onPage(n, N) is told each page as it is read
+async function readPdf(f,onPage){
   const lib=await pdfjs();
   const doc=await lib.getDocument({data:await f.arrayBuffer()}).promise;
   let text='';const imgs=[];
   const N=Math.min(doc.numPages,6);
   for(let n=1;n<=N;n++){
-    if(!quiet)busy(true,'Reading the PDF…',N>1?`Page ${n} of ${N}`:'',(n-1)/N,1);
+    if(onPage)onPage(n,N);
     const pg=await doc.getPage(n);
     text+=toLines((await pg.getTextContent()).items)+'\n';
     const v1=pg.getViewport({scale:1});const sc=Math.min(4,1400/v1.width,9000/v1.height);const vp=pg.getViewport({scale:sc});
@@ -1341,18 +1343,19 @@ async function prep(blob){
   cx.putImageData(im,0,0);
   return canvasBlob(cv,.92);
 }
-let ocrW=null,ocrN=1,ocrK=1;
-async function ocr(blobs){
+let ocrW=null,ocrN=1,ocrK=1,ocrSay=()=>{};
+// say(title, detail, progress) tells how it's going
+async function ocr(blobs,say=()=>{}){
   if(!ocrW){
-    busy(true,'Getting text recognition ready…','First time only on this device',undefined,1);
+    say('Getting text recognition ready…','First time only on this device');
     await addScript(V('tesseract.min.js'));
     ocrW=await Tesseract.createWorker('por',1,{workerPath:V('worker.min.js'),corePath:V('tesseract-core-simd-lstm.wasm.js'),langPath:new URL('vendor',location.href).href,gzip:true,workerBlobURL:false,
-      logger:m=>{if(m.status==='recognizing text')busy(true,'Reading the text…',`${Math.round(m.progress*100)}%${ocrN>1?` of photo ${ocrK} of ${ocrN}`:''}`,m.progress,1)}});
+      logger:m=>{if(m.status==='recognizing text')ocrSay('Reading the text…',`${Math.round(m.progress*100)}%${ocrN>1?` of photo ${ocrK} of ${ocrN}`:''}`,m.progress)}});
     await ocrW.setParameters({tessedit_pageseg_mode:'4',preserve_interword_spaces:'0'});
   }
-  let text='';
+  ocrSay=say;let text='';
   ocrN=blobs.length;ocrK=0;
-  for(const b of blobs){ocrK++;busy(true,'Reading the text…',`Sharpening the image${ocrN>1?` (photo ${ocrK} of ${ocrN})`:''}`,undefined,1);const {data}=await ocrW.recognize(await prep(b));text+=data.text+'\n'}
+  for(const b of blobs){ocrK++;say('Reading the text…',`Sharpening the image${ocrN>1?` (photo ${ocrK} of ${ocrN})`:''}`);const {data}=await ocrW.recognize(await prep(b));text+=data.text+'\n'}
   return text;
 }
 // ---------- receipt pictures ----------
@@ -1386,6 +1389,8 @@ async function makePic(blobs){
   for(const b of bms)b.close&&b.close();
   return out;
 }
+// photos and PDFs (each page) into one picture
+async function pictureFromFiles(files){const imgs=[];for(const f of files){if(/^image\//.test(f.type))imgs.push(f);else imgs.push(...(await readPdf(f)).imgs)}return makePic(imgs)}
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);
 // this device first, then the shared list
 async function loadPic(id,cloud=true){
@@ -1426,7 +1431,7 @@ async function showThumb(){
 }
 // where an expense keeps its picture: in its receipt when it has one, otherwise on the expense itself
 const picOf=e=>e&&(e.rc&&e.rc.pic||e.pic)||'';
-function setPic(e,id){if(e.items&&e.items.length){if(!e.rc){const R=rcOfEntry(e).R;delete R.savedId;delete R.raw;e.rc=cleanRc(R)}e.rc.pic=id;delete e.pic}else e.pic=id}
+function setPic(e,id){if(e.items&&e.items.length){if(!e.rc){const R=rcOfEntry(e,S.savings).R;delete R.savedId;delete R.raw;e.rc=cleanRc(R)}e.rc.pic=id;delete e.pic}else e.pic=id}
 const PIC_GONE='receipt-splitter-pics-gone';
 let tidying=false;
 async function tidyPics(){
@@ -1463,14 +1468,14 @@ async function handle(files){
     let text='',imgs=[],scans=[];
     for(const f of files){
       if(/^image\//.test(f.type)){imgs.push(f);scans.push(f)}
-      else{busy(true,'Opening the PDF…',f.name,undefined,0);const r=await readPdf(f);imgs.push(...r.imgs);if(r.text.replace(/\s/g,'').length>60)text+=r.text+'\n';else scans.push(...r.imgs)}
+      else{busy(true,'Opening the PDF…',f.name,undefined,0);const r=await readPdf(f,(n,N)=>busy(true,'Reading the PDF…',N>1?`Page ${n} of ${N}`:'',(n-1)/N,1));imgs.push(...r.imgs);if(r.text.replace(/\s/g,'').length>60)text+=r.text+'\n';else scans.push(...r.imgs)}
     }
-    if(scans.length)text+=await ocr(scans);
+    if(scans.length)text+=await ocr(scans,(t,d,p)=>busy(true,t,d,p,1));
     busy(true,'Finding the items…','Prices, discounts and the total',undefined,2);
     await new Promise(r=>setTimeout(r,60));     // let that step show before the work
     const R=parseReceipt(text);
     if(scans.length)fixDigits(R);
-    const mem=applyMemory(R);
+    const mem=applyMemory(R,live());
     snap();S.receipt=R;S.draft=null;rcOpen=rcScroll=true;save();busy(false);renderAll();
     // keep a small picture of it alongside (in the background: the items are already on screen)
     makePic(imgs).then(async b=>{if(!b)return;const id='p'+uid()+uid();await PICS.put({id,blob:b,created:Date.now(),used:Date.now(),up:false});
@@ -1481,7 +1486,7 @@ async function handle(files){
     if(!R.items.length)showErr('No items could be read. Try a flatter, sharper photo in good light, or add the items by hand. You can see what was read under the list.');
     else{toast(`Read ${R.items.length} items${mem?`, ${mem} set the way you split them before`:''}${scans.length?'. Check prices against the photo':''}. Now tap whose each one is, then add it to expenses.`,false);
       $('#mSave').classList.remove('nudge');void $('#mSave').offsetWidth;$('#mSave').classList.add('nudge')}   // point at the save button below
-    $('#rc').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+    $('#rc').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'});
   }catch(e){busy(false);showErr((e&&e.message)||'Something went wrong reading that receipt.')}
 }
 
@@ -1506,7 +1511,7 @@ $('#addPic').onclick=()=>$('#addPicF').click();
 $('#addPicF').onchange=async ev=>{
   const files=[...ev.target.files].filter(f=>/^image\//.test(f.type)||f.type==='application/pdf'||/\.pdf$/i.test(f.name));ev.target.value='';
   if(!files.length)return;const R=S.receipt,btn=$('#addPic');btn.disabled=true;btn.textContent='Making the picture…';
-  let b=null;try{const imgs=[];for(const f of files){if(/^image\//.test(f.type))imgs.push(f);else imgs.push(...(await readPdf(f,true)).imgs)}b=await makePic(imgs)}catch(err){}
+  const b=await pictureFromFiles(files).catch(()=>null);
   btn.disabled=false;btn.textContent='Add picture';
   if(!b){toast('That file couldn\'t be turned into a picture. Try a PDF or a photo (JPG, PNG).',false);return}
   const id='p'+uid()+uid();
@@ -1522,7 +1527,7 @@ const item=el=>{const row=el.closest('.it');return row&&S.receipt.items.find(i=>
 $('#list').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const it=item(b);if(!it)return;
   if(b.dataset.w){if(it.who===b.dataset.w)return;snap();it.who=b.dataset.w;if(it.mem){delete it.mem;const m=b.closest('.it').querySelector('.memo');if(m)m.remove()}const row=b.closest('.it');row.className='it '+it.who;for(const x of row.querySelectorAll('[data-w]'))x.setAttribute('aria-pressed',x.dataset.w===it.who)}
-  else if(b.classList.contains('x')){snap();S.receipt.items=S.receipt.items.filter(i=>i!==it);renderList();toast(`Removed ${it.label||it.name||'item'}`,true)}
+  else if(b.classList.contains('x')){snap();S.receipt.items=S.receipt.items.filter(i=>i!==it);renderList();toast(`Removed ${it.label||it.name||'item'}`,undo)}
   save();renderTotals();
 });
 $('#list').addEventListener('focusin',e=>{if(e.target.dataset.f)snap()});
@@ -1535,7 +1540,7 @@ $('#rmRc').onclick=()=>{const e=savedEntry();
     if(S.draft){S.receipt=S.draft.R;useSet(S.draft.set);S.draft=null}else S.receipt=noReceipt();
     hist.length=0;$('#undo').disabled=true;save();renderAll();renderLedger();
     toast(`Deleted ${e.desc} from expenses`,()=>{del(false);stashDraft();S.receipt=R;useSet(o);rcOpen=true;save();renderAll();renderLedger()});return}
-  snap();const was=S.receipt.store||'Receipt';S.receipt=noReceipt();save();renderAll();toast(`Removed ${was}`,true)};
+  snap();const was=S.receipt.store||'Receipt';S.receipt=noReceipt();save();renderAll();toast(`Removed ${was}`,undo)};
 // no PDF or photo: start an empty receipt and type the items in
 $('#manual').onclick=()=>{snap();S.draft=null;rcOpen=true;S.receipt={...noReceipt(),none:false,store:'Receipt',date:today()};save();renderAll();$('#add').click()};
 $('#add').onclick=()=>{snap();S.receipt.items.push({id:uid(),name:'',label:'',qty:1,price:0,discount:0,who:'s'});save();renderAll();const ins=$('#list').querySelectorAll('.it:last-child input');ins[0]&&ins[0].focus()};
@@ -1552,8 +1557,9 @@ for(const w of ['a','b']){const el=$('#n'+w);el.value=S.names[w];el.oninput=()=>
 // An entry is an expense {paidBy, amount, owe:{a,b}} or a payment {from, amount}. Deleting keeps a
 // tombstone (deleted:true) so that merging backups between phones also passes on deletions.
 const LKEY='receipt-splitter-ledger';
-let LG=null;try{LG=JSON.parse(localStorage.getItem(LKEY)||'null')}catch(e){}
-if(!LG||!Array.isArray(LG.entries))LG={v:1,entries:[]};
+const LG={v:1,entries:[]};try{const g=JSON.parse(localStorage.getItem(LKEY)||'null');if(g&&Array.isArray(g.entries))Object.assign(LG,g)}catch(e){}
+// empty the list on this device (signing out, or another shared list)
+const clearLedger=()=>{LG.entries=[];delete LG.hid};
 const lsave=()=>{try{localStorage.setItem(LKEY,JSON.stringify(LG))}catch(e){toast('Couldn\'t save on this device: storage is full or blocked',false)}};
 let persistAsked=false;
 const persistOnce=()=>{if(!persistAsked&&navigator.storage&&navigator.storage.persist){persistAsked=true;navigator.storage.persist().catch(()=>{})}};
@@ -1582,21 +1588,27 @@ const catOf=e=>e.type==='payment'?'':CAT[e.cat]?e.cat:guessCat(e.desc);
 // is never added twice; deleting a copy leaves a tombstone, so that month isn't made again.
 const ym=d=>d.slice(0,7),nextYm=m=>{let [y,n]=m.split('-').map(Number);n++;if(n>12){n=1;y++}return `${y}-${String(n).padStart(2,'0')}`};
 const repStart=date=>{const n=nextYm(ym(date)),c=ym(today());return n>c?n:c};
-function runRepeats(){
-  // a shared list: only once the server has answered, so a month already made (or deleted) on the other phone is known
-  if(LG.hid&&!(synced()&&!SYNC.fromCache))return;
-  const now=today(),have=new Set(LG.entries.map(e=>e.id)),made=[];
-  for(const e of live()){
-    if(e.type!=='expense'||!e.rep||e.src)continue;
+// the monthly copies due by day `now` that the list doesn't have yet (a deleted copy still counts as had)
+function dueCopies(entries,now){
+  const have=new Set(entries.map(e=>e.id)),made=[];
+  for(const e of entries){
+    if(e.deleted||e.type!=='expense'||!e.rep||e.src)continue;
     const day=+e.date.slice(8,10);
     for(let m=e.rep;m<=ym(now)&&made.length<200;m=nextYm(m)){
       const [y,mo]=m.split('-').map(Number),last=new Date(y,mo,0).getDate(),date=`${m}-${String(Math.min(day,last)).padStart(2,'0')}`;
       const id=e.id+'r'+m.replace('-','');
       if(date>now||have.has(id)||date<=e.date)continue;
-      const t=Date.now(),c={id,type:'expense',desc:e.desc,amount:e.amount,date,paidBy:e.paidBy,method:e.method,owe:{...e.owe},val:{...(e.val||{})},cat:catOf(e),src:e.id,created:t,updated:t};
-      LG.entries.push(c);have.add(id);made.push(c);
+      const t=Date.now();
+      made.push({id,type:'expense',desc:e.desc,amount:e.amount,date,paidBy:e.paidBy,method:e.method,owe:{...e.owe},val:{...(e.val||{})},cat:catOf(e),src:e.id,created:t,updated:t});have.add(id);
     }
   }
+  return made;
+}
+function runRepeats(){
+  // a shared list: only once the server has answered, so a month already made (or deleted) on the other phone is known
+  if(LG.hid&&!(synced()&&!SYNC.fromCache))return;
+  const made=dueCopies(LG.entries,today());
+  LG.entries.push(...made);
   if(!made.length)return;
   lsave();for(const c of made)push(c);renderLedger();
   toast(made.length===1?`Added this month's ${made[0].desc}`:`Added ${made.length} monthly expenses`,()=>{location.hash='expenses'},'View');
@@ -1604,14 +1616,14 @@ function runRepeats(){
 
 // ----- remembering whose items are whose, from every receipt saved so far -----
 const ikey=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim();
-function itemMemory(){
+function itemMemory(entries){
   const m=new Map();
-  for(const e of live())if(e.items)for(const i of e.items){const k=ikey(i.label);if(!k)continue;const c=m.get(k)||{a:0,b:0,s:0};c[i.who]=(c[i.who]||0)+1;m.set(k,c)}
+  for(const e of entries)if(e.items)for(const i of e.items){const k=ikey(i.label);if(!k)continue;const c=m.get(k)||{a:0,b:0,s:0};c[i.who]=(c[i.who]||0)+1;m.set(k,c)}
   return m;
 }
 // assigns each item the way it went most often before; a tie stays shared
-function applyMemory(R){
-  const m=itemMemory();let n=0;if(!m.size)return 0;
+function applyMemory(R,entries){
+  const m=itemMemory(entries);let n=0;if(!m.size)return 0;
   for(const it of R.items){const c=m.get(ikey(it.label||it.name));if(!c)continue;
     const best=['a','b','s'].reduce((x,w)=>c[w]>c[x]?w:x,'s');
     if(best!=='s'&&(c[best]===c.s||c.a===c.b))continue;
@@ -1632,11 +1644,11 @@ function sig(R=S.receipt){return JSON.stringify([R.items.map(i=>[i.label||i.name
 function selKey(){const R=S.receipt;return R.none?'':savedEntry()?R.savedId:'draft'}
 function stashDraft(){const c=S.receipt;if(!c.savedId&&!c.none)S.draft={R:c,set:setOf()}}
 // rebuild the receipt behind a saved expense; older ones saved only the items, at their price after savings
-function rcOfEntry(e){const r=e.rc;
+function rcOfEntry(e,savings){const r=e.rc;
   const R=r?{...JSON.parse(JSON.stringify(r)),raw:''}:{store:e.desc,date:e.date,currency:'EUR',subtotal:null,total:e.amount,adjustments:[],raw:'',
     items:e.items.map(i=>({id:uid(),name:i.label,label:i.label,qty:1,price:i.price,discount:0,who:i.who}))};
   R.savedId=e.id;
-  return {R,set:{paidBy:e.paidBy,pct:e.pct!=null?e.pct:50,savings:r?r.savings:S.savings,basis:r?r.basis:'paid'}};
+  return {R,set:{paidBy:e.paidBy,pct:e.pct!=null?e.pct:50,savings:r?r.savings:savings,basis:r?r.basis:'paid'}};
 }
 // a receipt being worked on opens unfolded; an already saved one starts folded
 let rcOpen=!S.receipt.savedId,rcMore=8,rcKey='',rcSel,rcScroll=false;
@@ -1647,7 +1659,7 @@ function pickRc(k){
   let back=null;const ex=savedEntry();
   if(ex&&cur.base&&sig()!==cur.base){const o=setOf();back=()=>{stashDraft();S.receipt=cur;useSet(o);rcOpen=rcScroll=true;save();renderAll()}}
   if(k==='draft'){if(!S.draft)return;S.receipt=S.draft.R;useSet(S.draft.set);S.draft=null}
-  else{const e=LG.entries.find(x=>x.id===k&&!x.deleted);if(!e)return;stashDraft();const {R,set}=rcOfEntry(e);S.receipt=R;useSet(set);R.base=sig()}
+  else{const e=LG.entries.find(x=>x.id===k&&!x.deleted);if(!e)return;stashDraft();const {R,set}=rcOfEntry(e,S.savings);S.receipt=R;useSet(set);R.base=sig()}
   rcOpen=rcScroll=true;hist.length=0;$('#undo').disabled=true;save();renderAll();
   if(back)toast(`Changes to ${ex.desc} weren't saved`,back,'Go back');
 }
@@ -1690,13 +1702,13 @@ $('#rcs').addEventListener('click',e=>{
   if(e.target.closest('.rmore')){rcMore+=10;renderRcs();return}
   const h=e.target.closest('.rhead');if(h)pickRc(h.parentElement.dataset.k)});
 // positive: b owes a; negative: a owes b
-function balance(){let x=0;for(const e of live()){if(e.type==='payment')x+=e.from==='a'?e.amount:-e.amount;else x+=e.paidBy==='a'?e.owe.b:-e.owe.a}return r2(x)}
+// what b owes a (negative: a owes b)
+function balance(entries){let x=0;for(const e of entries){if(e.type==='payment')x+=e.from==='a'?e.amount:-e.amount;else x+=e.paidBy==='a'?e.owe.b:-e.owe.a}return r2(x)}
 
 // ----- search and filters on the expenses list -----
 // Search ignores case and accents ("agua" finds "Água"), looks in receipt items too, and finds amounts
 // written either way (17.40 or 17,40). Every word typed has to match.
 const F={q:'',per:'',who:'',type:'',cat:''};let QT=[];
-const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const money=n=>{const s=(+n||0).toFixed(2);return s+' '+s.replace('.',',')};
 function hay(e){
   if(e._h&&e._hk===e.updated+nm('a')+nm('b'))return e._h;
@@ -1778,7 +1790,7 @@ function rcpHTML(e){
     <div class="a"><span>${esc(nm('a'))}'s share</span><b>${esc(efmt(e.owe.a))}</b></div><div class="b"><span>${esc(nm('b'))}'s share</span><b>${esc(efmt(e.owe.b))}</b></div></div>
     <button type="button" class="link ropen" data-open="${esc(e.id)}">Open on the Split receipt page</button>`;
 }
-function balText(){const b=balance(),abs=Math.abs(b),cred=b>0?'a':'b';return abs<.005?{settled:true,abs:0,line:'All settled up'}:{abs,cred,line:`${nm(other(cred))} owes ${nm(cred)}`}}
+function balText(){const b=balance(live()),abs=Math.abs(b),cred=b>0?'a':'b';return abs<.005?{settled:true,abs:0,line:'All settled up'}:{abs,cred,line:`${nm(other(cred))} owes ${nm(cred)}`}}
 function renderLedger(){
   const B=balText(),L=live();
   $('#balL').textContent=B.line;
@@ -1825,10 +1837,6 @@ function toggleMonth(sec){
 }
 
 // ----- home: balance, last receipt and what happened lately -----
-const rel=t=>{const s=(Date.now()-t)/1000;if(!(s>=0))return '';
-  try{const f=new Intl.RelativeTimeFormat(undefined,{numeric:'auto'});
-    if(s<60)return 'just now';if(s<3600)return f.format(-Math.round(s/60),'minute');if(s<86400)return f.format(-Math.round(s/3600),'hour');if(s<7*86400)return f.format(-Math.round(s/86400),'day')}catch(e){}
-  return new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'})};
 function renderHome(){
   const h=new Date().getHours(),me=synced()&&SYNC.me?nm(SYNC.me):'';
   $('#hHi').textContent=(h<5?'Good evening':h<12?'Good morning':h<19?'Good afternoon':'Good evening')+(me?`, ${me}`:'');
@@ -1883,7 +1891,7 @@ $('#edPicF').onchange=async ev=>{
   const pb=$('#edPic'),s=$('#edPicS'),e=ED&&ED.id&&LG.entries.find(x=>x.id===ED.id&&!x.deleted);
   if(!files.length||!ED)return;
   pb.disabled=true;s.textContent='Making the picture…';
-  let b=null;try{const imgs=[];for(const f of files){if(/^image\//.test(f.type))imgs.push(f);else imgs.push(...(await readPdf(f,true)).imgs)}b=await makePic(imgs)}catch(err){}
+  const b=await pictureFromFiles(files).catch(()=>null);
   pb.disabled=false;
   if(!b){s.textContent='That file couldn\'t be turned into a picture. Try a PDF or a photo (JPG, PNG).';return}
   const id='p'+uid()+uid();
@@ -1966,7 +1974,7 @@ function edPreview(){
   const R=$('#edR');let bad=false,html;
   if(ED.mode==='payment'){
     const ok=ED.amount>0,to=other(ED.from);bad=!ok;
-    let after=balance();if(ED.id){const old=LG.entries.find(e=>e.id===ED.id);if(old)after-=old.from==='a'?old.amount:-old.amount}
+    let after=balance(live());if(ED.id){const old=LG.entries.find(e=>e.id===ED.id);if(old)after-=old.from==='a'?old.amount:-old.amount}
     after=r2(after+(ED.from==='a'?1:-1)*(ok?ED.amount:0));
     html=ok?`<b>${esc(nm(ED.from))} pays ${esc(nm(to))} ${esc(efmt(ED.amount))}</b>${Math.abs(after)<.005?'Afterwards you\'re all settled up.':`Afterwards ${esc(nm(after>0?'b':'a'))} owes ${esc(nm(after>0?'a':'b'))} ${esc(efmt(Math.abs(after)))}.`}`:'Enter the amount.';
   }else{
@@ -2031,7 +2039,7 @@ function stamp(e){if(synced()&&SYNC.me)e.by=SYNC.me}
 edDlg.addEventListener('click',e=>{if(e.target===edDlg)edDlg.close()});
 
 function receiptDraft(){
-  const c=calc(),R=S.receipt;
+  const c=calc(S.receipt,S),R=S.receipt;
   return {desc:R.store||'Receipt',amount:c.total,receiptTotal:c.total,date:R.date||today(),paidBy:S.paidBy,method:'items',fromReceipt:true,
     items:R.items.map(i=>({label:i.label||i.name||'Item',price:r2(i.price-(S.savings?i.discount:0)),who:i.who})),itemsOwe:{a:c.a,b:c.b},pct:S.pct,
     // the whole receipt, so either phone can open it again exactly as it was split
@@ -2043,10 +2051,10 @@ $('#saveExp').onclick=()=>{const d=receiptDraft(),ex=savedEntry();
   if(!ex)return openEd(d);
   openEd({...d,id:ex.id,desc:ex.desc,cat:ex.cat||'',date:ex.date,method:ex.method,val:ex.method==='items'?{}:{...ex.val},amount:ex.method==='items'?d.amount:d.amount})};
 $('#mSave').onclick=()=>$('#saveExp').click();
-$('#mSum').onclick=()=>scrollTo({top:$('#split aside').getBoundingClientRect().top+scrollY-$('.top').offsetHeight-12,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+$('#mSum').onclick=()=>scrollTo({top:$('#split aside').getBoundingClientRect().top+scrollY-$('.top').offsetHeight-12,behavior:calm()?'auto':'smooth'});
 $('#mSave').onanimationend=e=>e.target.classList.remove('nudge');
 $('#newExp').onclick=$('#newExp2').onclick=()=>openEd({});
-$('#settle').onclick=()=>{const b=balance();openEd({mode:'payment',amount:Math.abs(b),from:b>0?'b':'a'})};
+$('#settle').onclick=()=>{const b=balance(live());openEd({mode:'payment',amount:Math.abs(b),from:b>0?'b':'a'})};
 $('#fres').onclick=e=>{if(e.target.id==='fclr')clearFilters()};
 $('#months').onclick=e=>{
   if(e.target.closest('.swhint'))return swOpen();
@@ -2225,7 +2233,7 @@ function swRender(){
     <div class="swsum">
       <div><span>Balance in this file</span><b class="${R.bal>0?'a':R.bal<0?'b':''}">${esc(balLine(R.bal,A,B))}</b></div>
       ${check!=null?(Math.abs(check-R.bal)<.02?`<p class="swok">✓ Matches the Total balance line in the file</p>`:`<p class="swwarn">The file's Total balance says ${esc(balLine(check,A,B))}: the difference is from expenses shared with other people, which aren't brought in.</p>`):''}
-      ${LG.entries.some(e=>!e.deleted)?`<div><span>Your list after importing</span><b>${esc(balLine(r2(balance()+fresh.reduce((s,e)=>s+(e.type==='payment'?(e.from==='a'?e.amount:-e.amount):(e.paidBy==='a'?e.owe.b:-e.owe.a)),0)),nm('a'),nm('b')))}</b></div>`:''}
+      ${LG.entries.some(e=>!e.deleted)?`<div><span>Your list after importing</span><b>${esc(balLine(r2(balance(live())+fresh.reduce((s,e)=>s+(e.type==='payment'?(e.from==='a'?e.amount:-e.amount):(e.paidBy==='a'?e.owe.b:-e.owe.a)),0)),nm('a'),nm('b')))}</b></div>`:''}
     </div>
     ${R.list.length-fresh.length?`<p class="note">${R.list.length-fresh.length} of them ${R.list.length-fresh.length===1?'is':'are'} already in your list and will be skipped.</p>`:''}
     ${R.others?`<p class="note">${R.others} expense${R.others===1?'':'s'} involving other people in the group won't be brought in.</p>`:''}
@@ -2268,7 +2276,7 @@ $('#swGo').onclick=()=>{
 // ----- online sync (sync.js talks to Firebase; this is the app's side) -----
 // The list on this device is always the one shown, so the app works the same offline. When signed in,
 // each change is also sent to the shared list, and changes from the other phone are merged in.
-let SYNC={state:'off'},onbKey='';
+const SYNC={state:'off'};let onbKey='';
 const synced=()=>SYNC.state==='on'&&!!window.RSSync;
 const push=e=>{if(synced())RSSync.put(e)};
 const GLOGO='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
@@ -2357,7 +2365,7 @@ function onbHTML(){
     <div class="row"><button type="button" class="btn acc" data-act="later">Start using it</button></div>`;
 }
 function renderOnb(){
-  const box=$('#onbB'),key=JSON.stringify([SYNC.state,SYNC.members,SYNC.error,SYNC.note,SYNC.who,SYNC.invite,live().length,balance()]);
+  const box=$('#onbB'),key=JSON.stringify([SYNC.state,SYNC.members,SYNC.error,SYNC.note,SYNC.who,SYNC.invite,live().length,balance(live())]);
   if(key===onbKey)return;onbKey=key;
   const keep={};for(const i of box.querySelectorAll('input[data-k]'))keep[i.dataset.k]=i.value;const open=!!box.querySelector('details[open]');
   box.innerHTML=onbHTML();
@@ -2390,9 +2398,9 @@ $('#mOut').onclick=async()=>{
   if(SYNC.pending&&!confirm('Some changes haven\'t reached the shared list yet, because there\'s no internet. If you sign out now they\'ll be lost. Sign out anyway?'))return;
   menuDlg.close();await RSSync.signOut();
   // the shared list stays online; this device's copy of it goes
-  LG={v:1,entries:[]};lsave();renderLedger();renderTotals();toast('Signed out. The shared list is still there when you sign in again.',false)};
+  clearLedger();lsave();renderLedger();renderTotals();toast('Signed out. The shared list is still there when you sign in again.',false)};
 window.RSApp={
-  sync(s){const prev=SYNC.state;SYNC=s;renderAccount();renderLedger();if(s.state!==prev)maybeOnb();if(s.state==='on'&&!s.fromCache)runRepeats();
+  sync(s){const prev=SYNC.state;for(const k of Object.keys(SYNC))delete SYNC[k];Object.assign(SYNC,s);renderAccount();renderLedger();if(s.state!==prev)maybeOnb();if(s.state==='on'&&!s.fromCache)runRepeats();
     if(s.state==='on'&&prev!=='on')setTimeout(tidyPics,4000)},     // pictures waiting to go up, and tidying
   toast:m=>toast(m,false),
   names:()=>({...S.names}),
@@ -2404,7 +2412,7 @@ window.RSApp={
     const a=n.a.trim().slice(0,20),b=n.b.trim().slice(0,20);if(a===S.names.a&&b===S.names.b)return;
     S.names={a,b};save();$('#na').value=a;$('#nb').value=b;renderAll();renderLedger();renderAccount()},
   // the list on this device belongs to one shared list; a different one replaces it rather than mixing
-  attach(h){if(LG.hid&&LG.hid!==h)LG={v:1,entries:[]};LG.hid=h;lsave()},
+  attach(h){if(LG.hid&&LG.hid!==h)clearLedger();LG.hid=h;lsave()},
   entries:()=>LG.entries,
   // A partner joining with expenses already on their phone: there "a" is themselves (the first name),
   // but in the shared list they are "b". Swap unless their names are already in the list's order.
@@ -2490,7 +2498,7 @@ $('#tourBtn').onclick=()=>{menuDlg.close();openTour()};
 // three pages: home (the start), expenses, and splitting a receipt. Links inside the split page
 // (like #owe) keep it open.
 let view='',slideN=0;
-const ORDER={home:0,ledger:1,split:2},calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ORDER={home:0,ledger:1,split:2};
 function route(){
   const h=location.hash,v=h==='#expenses'?'ledger':!h||h==='#'||h==='#home'?'home':'split';
   const from=view,swap=()=>{
