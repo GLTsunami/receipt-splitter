@@ -204,6 +204,32 @@ button.hrow:hover{background:var(--card2)}
 .ef{text-align:right;line-height:1.25}
 .ef b{display:block;font-size:17px}
 .ef.a b{color:var(--a)}.ef.b b{color:var(--b)}
+/* search and filters: stays in reach under the header while scrolling the list */
+.find{position:sticky;top:var(--toph,64px);z-index:4;margin:16px -6px 0;padding:10px 6px 8px;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.srch{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:0 6px 0 16px;min-height:48px;transition:border-color .25s,box-shadow .3s var(--ease)}
+.srch:focus-within{border-color:color-mix(in srgb,var(--acc) 60%,var(--line));box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 14%,transparent)}
+.srch svg{width:19px;height:19px;color:var(--mute);flex:none}
+.srch input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;padding:10px 0;outline:0}
+.srch input::-webkit-search-cancel-button{display:none}
+.qx{border:0;background:var(--soft);color:var(--mute);width:32px;height:32px;border-radius:50%;font-size:18px;line-height:1;flex:none}
+.qx:hover{color:var(--ink)}
+.fchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-top:10px;padding:2px 2px 4px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+.fchips::-webkit-scrollbar{display:none}
+.fchips i{flex:none;width:1px;background:var(--line);margin:6px 2px}
+.fchip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:99px;padding:0 14px;min-height:36px;font-size:14px;white-space:nowrap;transition:background-color .2s,color .2s,border-color .2s}
+.fchip:hover{color:var(--ink);border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
+.fchip[aria-pressed=true]{background:var(--acc);color:var(--on-acc);border-color:var(--acc);font-weight:650}
+.fchip.a[aria-pressed=true]{background:var(--a);color:var(--on-a);border-color:var(--a)}
+.fchip.b[aria-pressed=true]{background:var(--b);color:var(--on-b);border-color:var(--b)}
+.fres{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;font-size:14px;color:var(--mute);padding:6px 4px 0}
+.fres:empty{display:none}
+.fres b{color:var(--ink)}
+.fres .a{color:var(--a)}.fres .b{color:var(--b)}
+.fres .link{margin-left:auto}
+mark{background:color-mix(in srgb,var(--acc) 30%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.nores{text-align:center;padding:34px 20px}
+.nores b{display:block;font-size:18px;color:var(--ink);margin-bottom:4px}
+@media(prefers-reduced-motion:reduce){.srch,.fchip{transition:none}}
 /* a saved receipt, folded under its expense */
 .rtog{display:flex;align-items:center;gap:6px;margin:-6px 0 8px calc(2.8em + 18px);border:0;background:none;color:var(--mute);font-size:13.5px;padding:6px 8px;min-height:36px;border-radius:var(--r,8px)}
 .rtog:hover{background:var(--card2);color:var(--ink)}
@@ -534,6 +560,12 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
     <div class="card stat" aria-live="polite"><span class="lbl">Balance</span><b class="val" id="balV"></b><span class="sub" id="balL"></span><span class="sub" id="balS"></span></div>
     <div class="card stat"><span class="lbl" id="stML">Spent this month</span><b class="val" id="stM"></b><span class="sub" id="stMs"></span></div>
     <div class="card stat"><span class="lbl">Paid this month</span><div id="stP"></div></div>
+  </div>
+  <div class="find" id="find">
+    <label class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <input id="q" type="search" placeholder="Search expenses, items or amounts" autocomplete="off" enterkeyhint="search" aria-label="Search expenses"><button type="button" class="qx" id="qx" aria-label="Clear search" hidden>×</button></label>
+    <div class="fchips" id="fchips" role="group" aria-label="Filters"></div>
+    <div class="fres" id="fres" aria-live="polite"></div>
   </div>
   <div id="months"></div>
 </main>
@@ -1118,6 +1150,60 @@ $('#rcs').addEventListener('click',e=>{
 // positive: b owes a; negative: a owes b
 function balance(){let x=0;for(const e of live()){if(e.type==='payment')x+=e.from==='a'?e.amount:-e.amount;else x+=e.paidBy==='a'?e.owe.b:-e.owe.a}return r2(x)}
 
+// ----- search and filters on the expenses list -----
+// Search ignores case and accents ("agua" finds "Água"), looks in receipt items too, and finds amounts
+// written either way (17.40 or 17,40). Every word typed has to match.
+const F={q:'',per:'',who:'',type:''};let QT=[];
+const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const money=n=>{const s=(+n||0).toFixed(2);return s+' '+s.replace('.',',')};
+function hay(e){
+  if(e._h&&e._hk===e.updated+nm('a')+nm('b'))return e._h;
+  const parts=e.type==='payment'?[`${nm(e.from)} paid ${nm(other(e.from))}`,'payment settle up',money(e.amount)]
+    :[e.desc,`${nm(e.paidBy)} paid`,METHOD[e.method]||'',money(e.amount),money(e.owe.a),money(e.owe.b),...(e.items||[]).map(i=>i.label)];
+  Object.defineProperty(e,'_h',{value:norm(parts.join(' \u0001 ')),writable:true,configurable:true});
+  Object.defineProperty(e,'_hk',{value:e.updated+nm('a')+nm('b'),writable:true,configurable:true});
+  return e._h;
+}
+function fperiod(e){if(!F.per)return true;
+  const now=new Date(),y=now.getFullYear(),m=now.getMonth()+1,ym=(Y,M)=>{while(M<1){M+=12;Y--}return `${Y}-${String(M).padStart(2,'0')}`};
+  return F.per==='month'?e.date.slice(0,7)===ym(y,m):F.per==='last'?e.date.slice(0,7)===ym(y,m-1):F.per==='3m'?e.date>=ym(y,m-2)+'-01':e.date.slice(0,4)===String(y)}
+function fpass(e){
+  if(!fperiod(e))return false;
+  if(F.who&&(e.type==='payment'?e.from:e.paidBy)!==F.who)return false;
+  if(F.type&&(F.type==='receipt'?!(e.items&&e.items.length):e.type!==F.type))return false;
+  if(QT.length){const h=hay(e);if(!QT.every(k=>h.includes(k)))return false}
+  return true;
+}
+const filtering=()=>!!(QT.length||F.per||F.who||F.type);
+// wrap the typed words in <mark>, matching the same way the search does
+function hl(text){const t=String(text);if(!QT.length)return esc(t);
+  let n='';const map=[];for(let i=0;i<t.length;i++)for(const ch of norm(t[i])){n+=ch;map.push(i)}
+  const on=new Array(t.length).fill(false);
+  for(const k of QT){let p=n.indexOf(k);while(p>-1){for(let j=p;j<p+k.length;j++)on[map[j]]=true;p=n.indexOf(k,p+1)}}
+  let out='',m=false;for(let i=0;i<t.length;i++){if(on[i]!==m){out+=on[i]?'<mark>':'</mark>';m=on[i]}out+=esc(t[i])}return out+(m?'</mark>':'')}
+function renderChips(){
+  const y=new Date().getFullYear(),G=[['per',[['month','This month'],['last','Last month'],['3m','Last 3 months'],['year',String(y)]]],
+    ['who',[['a',`Paid by ${nm('a')}`],['b',`Paid by ${nm('b')}`]]],['type',[['expense','Expenses'],['payment','Payments'],['receipt','From receipts']]]];
+  const box=$('#fchips'),x=box.scrollLeft;
+  box.innerHTML=G.map(([g,vs])=>vs.map(([v,l])=>`<button type="button" class="fchip${g==='who'?' '+v:''}" data-g="${g}" data-v="${v}" aria-pressed="${F[g]===v}">${esc(l)}</button>`).join('')).join('<i aria-hidden="true"></i>');
+  box.scrollLeft=x;
+}
+// when the list gets shorter, bring the search bar back to where it sits under the cards
+function keepFind(){const st=$('#ledger .stats');if(!st||$('#ledger').hidden)return;
+  const top=st.getBoundingClientRect().bottom+scrollY-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--toph'))||64)+6;
+  if(scrollY>top)scrollTo({top,behavior:'auto'})}
+let fRaf=0;
+const fRender=()=>{if(!fRaf)fRaf=setTimeout(()=>{fRaf=0;renderLedger();keepFind()},0)};
+$('#q').addEventListener('input',e=>{F.q=e.target.value;QT=norm(F.q).split(/\s+/).filter(Boolean);$('#qx').hidden=!F.q;fRender()});
+$('#q').addEventListener('keydown',e=>{if(e.key==='Escape'&&F.q){e.preventDefault();e.stopPropagation();$('#qx').click()}});
+$('#qx').onclick=()=>{const q=$('#q');q.value='';q.dispatchEvent(new Event('input'));q.focus()};
+$('#fchips').onclick=e=>{const b=e.target.closest('.fchip');if(!b)return;const g=b.dataset.g;F[g]=F[g]===b.dataset.v?'':b.dataset.v;fRender()};
+function clearFilters(){F.per=F.who=F.type='';const q=$('#q');q.value='';F.q='';QT=[];$('#qx').hidden=true;fRender()}
+// "/" jumps to the search box on the expenses page
+addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!$('#ledger').hidden&&!document.querySelector('dialog[open]')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}});
+const topH=()=>document.documentElement.style.setProperty('--toph',$('.top').offsetHeight+'px');
+addEventListener('resize',topH);topH();
+
 function entHTML(e){
   const d=new Date(e.date+'T12:00'),day=String(d.getDate()).padStart(2,'0'),mon=d.toLocaleDateString(undefined,{month:'short'});
   let t,sub,eff;
@@ -1125,7 +1211,11 @@ function entHTML(e){
   else{const o=other(e.paidBy),v=e.owe[o];t=e.desc;sub=`${nm(e.paidBy)} paid ${efmt(e.amount)} · ${METHOD[e.method]||''}`;
     eff=v>0?`<span class="ef ${e.paidBy}"><small>${esc(nm(o))} owes</small><b>${esc(efmt(v))}</b></span>`:'<span class="ef"><small>not shared</small></span>'}
   const items=e.type==='expense'&&e.items&&e.items.length,open=items&&openRc.has(e.id);
-  return `<li><button type="button" class="ent${e.type==='payment'?' pay':''}" data-id="${esc(e.id)}"><span class="dt"><b>${day}</b>${esc(mon)}</span><span class="ds"><b>${esc(t)}</b><small>${esc(sub)}</small></span>${eff}</button>${items?`
+  // found by a receipt item rather than its name: say which
+  let subH=esc(sub);
+  if(QT.length&&items){const nt=norm(t+' '+sub);if(!QT.every(k=>nt.includes(k))){const hit=e.items.filter(i=>QT.some(k=>norm(i.label).includes(k))).map(i=>i.label);
+    if(hit.length)subH=`${hit.length===1?'Item':'Items'}: ${hit.slice(0,2).map(hl).join(', ')}${hit.length>2?` and ${hit.length-2} more`:''}`}}
+  return `<li><button type="button" class="ent${e.type==='payment'?' pay':''}" data-id="${esc(e.id)}"><span class="dt"><b>${day}</b>${esc(mon)}</span><span class="ds"><b>${hl(t)}</b><small>${subH}</small></span>${eff}</button>${items?`
     <button type="button" class="rtog" data-t="${esc(e.id)}" aria-expanded="${!!open}" aria-controls="rc-${esc(e.id)}"><span class="chev" aria-hidden="true">›</span>${open?'Hide':'Show'} the ${items} item${items===1?'':'s'}</button>
     <div class="rcp${open?' open':''}" id="rc-${esc(e.id)}"><div>${open?rcpHTML(e):''}</div></div>`:''}</li>`;
 }
@@ -1157,13 +1247,18 @@ function renderLedger(){
   $('#stML').textContent='Spent in '+new Date().toLocaleDateString(undefined,{month:'long'});
   $('#stM').textContent=efmt(mt);$('#stMs').textContent=`${mx.length} expense${mx.length===1?'':'s'}`;
   $('#stP').innerHTML=['a','b'].map(w=>`<div class="pp"><span class="${w}">${esc(nm(w))}</span><span>${esc(efmt(w==='a'?mpa:mt-mpa))}</span></div>`).join('');
-  const groups=new Map();
-  for(const e of L.sort((x,y)=>y.date.localeCompare(x.date)||(y.created||0)-(x.created||0))){const k=e.date.slice(0,7);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(e)}
+  const groups=new Map(),FL=L.filter(fpass);
+  $('#find').hidden=!L.length;renderChips();
+  // what the search and filters found, and what it adds up to
+  if(filtering()&&L.length){const fx=FL.filter(e=>e.type==='expense'),sp=fx.reduce((s,e)=>s+e.amount,0),pa=fx.filter(e=>e.paidBy==='a').reduce((s,e)=>s+e.amount,0),np=FL.length-fx.length;
+    $('#fres').innerHTML=`<span><b>${FL.length}</b> ${FL.length===1?'result':'results'}</span>${fx.length?`<span>Spent <b>${esc(efmt(sp))}</b></span><span><span class="a">${esc(nm('a'))}</span> paid ${esc(efmt(pa))} · <span class="b">${esc(nm('b'))}</span> paid ${esc(efmt(sp-pa))}</span>`:''}${np&&fx.length?`<span>${np} payment${np===1?'':'s'}</span>`:''}<button type="button" class="link" id="fclr">Clear all</button>`}
+  else $('#fres').innerHTML='';
+  for(const e of FL.sort((x,y)=>y.date.localeCompare(x.date)||(y.created||0)-(x.created||0))){const k=e.date.slice(0,7);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(e)}
   $('#months').innerHTML=[...groups].map(([k,es])=>{
     const xs=es.filter(e=>e.type==='expense'),tot=xs.reduce((s,e)=>s+e.amount,0),pa=xs.filter(e=>e.paidBy==='a').reduce((s,e)=>s+e.amount,0);
     const name=new Date(k+'-01T12:00').toLocaleDateString(undefined,{month:'long',year:'numeric'});
     return `<section class="card mon"><div class="mh"><h2>${esc(name)}</h2><small>Spent ${esc(efmt(tot))} · ${esc(nm('a'))} paid ${esc(efmt(pa))} · ${esc(nm('b'))} paid ${esc(efmt(tot-pa))}</small></div><ul class="ents">${es.map(entHTML).join('')}</ul></section>`;
-  }).join('')||'<section class="card"><p class="empty">Nothing here yet. Add your first shared expense, or save one from a receipt.</p><p class="note">Coming from Splitwise? <button type="button" class="link swhint">Import your history</button></p></section>';
+  }).join('')||(L.length?`<section class="card nores"><b>Nothing matches</b><p class="note">${QT.length?`No expense mentions “${esc(F.q.trim())}”${F.per||F.who||F.type?' with these filters':''}.`:'No expenses with these filters.'}</p><button type="button" class="ghost" data-clr>Clear search and filters</button></section>`:'')||'<section class="card"><p class="empty">Nothing here yet. Add your first shared expense, or save one from a receipt.</p><p class="note">Coming from Splitwise? <button type="button" class="link swhint">Import your history</button></p></section>';
   renderHome();renderRcs();
 }
 
@@ -1315,8 +1410,10 @@ $('#saveExp').onclick=()=>{const d=receiptDraft(),ex=savedEntry();
   openEd({...d,id:ex.id,desc:ex.desc,date:ex.date,method:ex.method,val:ex.method==='items'?{}:{...ex.val},amount:ex.method==='items'?d.amount:d.amount})};
 $('#newExp').onclick=()=>openEd({});
 $('#settle').onclick=()=>{const b=balance();openEd({mode:'payment',amount:Math.abs(b),from:b>0?'b':'a'})};
+$('#fres').onclick=e=>{if(e.target.id==='fclr')clearFilters()};
 $('#months').onclick=e=>{
   if(e.target.closest('.swhint'))return swOpen();
+  if(e.target.closest('[data-clr]'))return clearFilters();
   const o=e.target.closest('.ropen');if(o){const id=o.dataset.open;if(selKey()!==id)pickRc(id);else{rcOpen=true;renderRcs()}location.hash='split';return}
   const t=e.target.closest('.rtog');
   if(t){const id=t.dataset.t,box=$('#rc-'+CSS.escape(id)),open=!openRc.has(id);
