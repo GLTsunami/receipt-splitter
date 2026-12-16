@@ -207,8 +207,18 @@ button.hrow:hover{background:var(--card2)}
 #stP{max-width:260px}
 .pp .a{color:var(--a)}.pp .b{color:var(--b)}
 .mon{margin-top:16px;padding:4px 20px 6px}
-.mh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 16px;padding:12px 0 10px;border-bottom:1px solid var(--line)}
+.mh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 16px;padding:12px 0 10px;border-bottom:1px solid var(--line);cursor:pointer;transition:border-color .3s}
 .mh small{color:var(--mute);font-size:14px}
+/* each month folds from its header; the choice is remembered */
+.mtog{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:left;min-height:32px}
+.mtog .chev{display:inline-block;width:12px;color:var(--mute);font-size:20px;line-height:1;transition:transform .35s var(--ease),color .2s}
+.mon:not(.fold) .mtog .chev{transform:rotate(90deg)}
+.mh:hover .mtog .chev{color:var(--acc)}
+.mbody{display:grid;grid-template-rows:1fr;transition:grid-template-rows .4s var(--ease)}
+.mbody>div{overflow:hidden;min-height:0}
+.mon.fold .mbody{grid-template-rows:0fr}
+.mon.fold .mh{border-bottom-color:transparent}
+@media(prefers-reduced-motion:reduce){.mbody,.mtog .chev{transition:none}}
 .ents{list-style:none;margin:0;padding:0}
 .ents li+li{border-top:1px solid var(--line)}
 .ent{width:100%;display:grid;grid-template-columns:2.8em minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;background:transparent;border:0;border-radius:var(--r,8px);padding:12px 6px;min-height:60px}
@@ -435,8 +445,10 @@ label.opt small{display:block;color:var(--mute);font-size:13px}
 @media(prefers-reduced-motion:reduce){#mSave.nudge{animation:none}}
 #over{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);display:none;place-items:center;z-index:9;font-size:28px;font-weight:700;border:4px dashed var(--acc)}
 #over.on{display:grid}
-#zoom{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;z-index:10;overflow:auto;padding:24px;text-align:center}
-#zoom.on{display:block}
+/* a window of its own, so it can open on top of the expense window too */
+#zoom{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;background:rgba(0,0,0,.82);overflow:auto;padding:24px;text-align:center;color:#fff}
+#zoom::backdrop{background:transparent}
+#zoom[open]{animation:.25s fade}
 #zoom img{max-width:min(720px,100%);background:#fff;border-radius:4px}
 #zoom .x{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:26px;line-height:1;cursor:pointer}
 .rpic{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;margin:2px 0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:border-color .15s}
@@ -450,6 +462,10 @@ label.opt small{display:block;color:var(--mute);font-size:13px}
 /* windows: forms, theme, account menu, welcome */
 dialog.sheet{border:1px solid var(--line);padding:0;background:var(--card);color:var(--ink);border-radius:calc(var(--r,8px)*2);width:min(640px,calc(100% - 24px));max-height:calc(100dvh - 24px);box-shadow:0 24px 70px rgba(0,0,0,.45)}
 dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
+/* while a window or the receipt picture is open, the page behind it stays put; a long window scrolls on its own */
+html:has(dialog[open]){overflow:hidden}
+dialog.sheet,#zoom{overscroll-behavior:contain}
+@media(pointer:fine){html{scrollbar-gutter:stable}}
 .th{padding:18px 22px 22px}
 .thhead{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .thfoot{display:flex;justify-content:space-between;gap:10px;margin-top:22px;flex-wrap:wrap}
@@ -466,6 +482,18 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
 #edR{margin-top:16px;padding:12px 14px;background:var(--card2);border-radius:var(--r,8px);font-size:15px}
 #edR b{display:block;font-size:17px}
 #edR.bad{background:var(--bbg)}
+/* the receipt behind a saved expense, at the top of its window */
+.edpic{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 16px;padding:8px 12px 8px 8px;border:1px solid var(--line);border-radius:var(--r,8px);background:var(--card2);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s}
+.edpic:hover,.edpic:focus-visible{border-color:var(--acc)}
+.edpic:disabled{cursor:progress;opacity:.75}
+.edpic .eth{width:40px;height:52px;flex:none;border-radius:4px;background:light-dark(#fff,#27322b);display:grid;place-items:center;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.edpic .eth img{width:100%;height:100%;object-fit:cover;object-position:top}
+.edpic .eth img:not([hidden])+svg{display:none}
+.edpic .eth svg{width:22px;height:22px;color:var(--acc)}
+.edpic .et{flex:1;min-width:0}
+.edpic b{display:block;font-size:15px}
+.edpic small{display:block;color:var(--mute);font-size:13px}
+.edpic .chev{color:var(--mute);font-size:22px;line-height:1}
 #edItems{margin-top:12px;font-size:14px}
 #edItems ul{list-style:none;padding:0;margin:6px 0 0;max-height:180px;overflow:auto}
 #edItems li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dotted var(--line)}
@@ -677,7 +705,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
 </main>
 <div id="mini"><button type="button" id="mSum" aria-label="See how it is split"><span class="a" id="ma"></span><span class="b" id="mb"></span></button><button class="btn acc" id="mSave" type="button">Add to expenses</button></div>
 <div id="over">Drop the receipt</div>
-<div id="zoom" role="dialog" aria-label="Receipt picture"><button type="button" class="x" aria-label="Close">×</button><img id="zimg" alt="Receipt"></div>
+<dialog id="zoom" aria-label="Receipt picture"><button type="button" class="x" aria-label="Close">×</button><img id="zimg" alt="Receipt"></dialog>
 
 <dialog id="menu" class="sheet" aria-label="Account and settings">
   <div class="th">
@@ -771,6 +799,7 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.55)}
 <dialog id="ed" class="sheet" aria-labelledby="edH">
   <form method="dialog" class="th" id="edF">
     <div class="thhead"><h2 id="edH">Add expense</h2><button class="x" type="button" id="edC" aria-label="Close">×</button></div>
+    <button type="button" class="edpic" id="edPic" hidden><span class="eth"><img id="edPicI" alt="" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span class="et"><b>See the original receipt</b><small id="edPicS">Check the items and prices against it</small></span><span class="chev" aria-hidden="true">›</span></button>
     <div id="edExp">
       <label class="fld"><span>Description</span><input id="edD" maxlength="60" placeholder="Groceries, dinner, rent…" autocomplete="off"></label>
     </div>
@@ -1298,13 +1327,15 @@ async function upPic(id){
   catch(e){if(e&&e.code==='permission-denied'&&!picWarned){picWarned=true;toast('Receipt pictures can\'t go to the shared list yet: the Firestore rules need publishing again (see firestore.rules).',false)}throw e}
 }
 let zoomURL=null;
-function zoomBlob(b){if(zoomURL)URL.revokeObjectURL(zoomURL);zoomURL=URL.createObjectURL(b);$('#zimg').src=zoomURL;$('#zoom').classList.add('on')}
-async function showPic(id,btn){
+function zoomOpen(src){const z=$('#zoom');$('#zimg').src=src;z.scrollTop=0;if(!z.open)z.showModal()}
+function zoomBlob(b){if(zoomURL)URL.revokeObjectURL(zoomURL);zoomURL=URL.createObjectURL(b);zoomOpen(zoomURL)}
+async function showPic(id,btn,say=m=>toast(m,false)){
   const t=btn&&btn.innerHTML;if(btn){btn.disabled=true;btn.textContent='Getting the receipt…'}
   let b=null;try{b=await loadPic(id)}catch(e){}
   if(btn){btn.disabled=false;btn.innerHTML=t}
-  if(b)return zoomBlob(b);
-  toast(!navigator.onLine?'This receipt\'s picture isn\'t on this phone yet. Try again when you\'re online.':!synced()?'This receipt\'s picture isn\'t on this device.':'This receipt\'s picture hasn\'t reached the shared list yet. It goes up from the phone that read it the next time that phone is online.',false);
+  if(b){zoomBlob(b);return true}
+  say(!navigator.onLine?'This receipt\'s picture isn\'t on this phone yet. Try again when you\'re online.':!synced()?'This receipt\'s picture isn\'t on this device.':'This receipt\'s picture hasn\'t reached the shared list yet. It goes up from the phone that read it the next time that phone is online.');
+  return false;
 }
 // the picture beside the receipt on the Split page
 let thumbFor=null,thumbURL=null;
@@ -1379,11 +1410,10 @@ addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();dc=0;$('#over').classList.remove('on');if(e.dataTransfer.files.length)handle(e.dataTransfer.files)});
 addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])];if(f.length){e.preventDefault();handle(f)}});
 addEventListener('keydown',e=>{
-  if(e.key==='Escape')$('#zoom').classList.remove('on');
   if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/INPUT/.test(document.activeElement.tagName)){e.preventDefault();undo()}
 });
-$('#thumb').onclick=()=>{$('#zimg').src=$('#thumb').src;$('#zoom').classList.add('on')};
-$('#zoom').onclick=()=>$('#zoom').classList.remove('on');
+$('#thumb').onclick=()=>zoomOpen($('#thumb').src);
+$('#zoom').onclick=()=>$('#zoom').close();     // a tap anywhere closes it (Escape too, as for any window)
 $('#undo').onclick=undo;$('#toastU').onclick=()=>{const f=toastFn;hideToast();f&&f()};
 
 const item=el=>{const row=el.closest('.it');return row&&S.receipt.items.find(i=>i.id===row.dataset.id)};
@@ -1612,9 +1642,25 @@ function renderLedger(){
   $('#months').innerHTML=[...groups].map(([k,es])=>{
     const xs=es.filter(e=>e.type==='expense'),tot=xs.reduce((s,e)=>s+e.amount,0),pa=xs.filter(e=>e.paidBy==='a').reduce((s,e)=>s+e.amount,0);
     const name=new Date(k+'-01T12:00').toLocaleDateString(undefined,{month:'long',year:'numeric'});
-    return `<section class="card mon"><div class="mh"><h2>${esc(name)}</h2><small>Spent ${esc(efmt(tot))} · ${esc(nm('a'))} paid ${esc(efmt(pa))} · ${esc(nm('b'))} paid ${esc(efmt(tot-pa))}</small></div><ul class="ents">${es.map(entHTML).join('')}</ul></section>`;
+    const open=monOpen(k);
+    return `<section class="card mon${open?'':' fold'}" data-m="${k}"><div class="mh"><h2><button type="button" class="mtog" aria-expanded="${open}" aria-controls="m-${k}"><span class="chev" aria-hidden="true">›</span>${esc(name)}</button></h2><small>Spent ${esc(efmt(tot))} · ${esc(nm('a'))} paid ${esc(efmt(pa))} · ${esc(nm('b'))} paid ${esc(efmt(tot-pa))} · ${es.length} ${es.length===1?'entry':'entries'}</small></div><div class="mbody" id="m-${k}"${open?'':' inert'}><div><ul class="ents">${es.map(entHTML).join('')}</ul></div></div></section>`;
   }).join('')||(L.length?`<section class="card nores"><b>Nothing matches</b><p class="note">${QT.length?`No expense mentions “${esc(F.q.trim())}”${F.per||F.who||F.type?' with these filters':''}.`:'No expenses with these filters.'}</p><button type="button" class="ghost" data-clr>Clear search and filters</button></section>`:'')||'<section class="card"><p class="empty">Nothing here yet. Add your first shared expense, or save one from a receipt.</p><p class="note">Coming from Splitwise? <button type="button" class="link swhint">Import your history</button></p></section>';
   renderHome();renderRcs();
+}
+
+// Folded months are remembered on this device. While searching or filtering, every month with a
+// result opens, so nothing found is hidden; folding one then lasts only until the search ends.
+var FOLD,FTMP;   // var, not const: the list can be drawn before this part of the script has run
+function folds(){if(!FOLD){try{FOLD=new Set(JSON.parse(localStorage.getItem('receipt-splitter-folded-months'))||[])}catch(e){FOLD=new Set()}FTMP=new Set()}return FOLD}
+function monOpen(k){folds();return filtering()?!FTMP.has(k):!FOLD.has(k)}
+function toggleMonth(sec){
+  folds();const k=sec.dataset.m,open=sec.classList.contains('fold'),S2=filtering()?FTMP:FOLD,MFOLD='receipt-splitter-folded-months';
+  if(open)S2.delete(k);else S2.add(k);
+  if(S2===FOLD)try{localStorage.setItem(MFOLD,JSON.stringify([...FOLD].sort().slice(-240)))}catch(e){}
+  sec.classList.toggle('fold',!open);sec.querySelector('.mtog').setAttribute('aria-expanded',open);
+  const body=sec.querySelector('.mbody');if(open)body.removeAttribute('inert');else body.setAttribute('inert','');
+  // folding a month whose header is above the screen: bring the header back into view
+  if(!open){const r=sec.getBoundingClientRect(),top=$('.top').offsetHeight+($('#find').offsetHeight||0);if(r.top<top)scrollTo({top:r.top+scrollY-top-8,behavior:calm()?'auto':'smooth'})}
 }
 
 // ----- home: balance, last receipt and what happened lately -----
@@ -1658,6 +1704,10 @@ $('#hist').onclick=e=>{const b=e.target.closest('[data-id]');if(b)openEntry(b.da
 // ----- the expense / payment form -----
 let ED=null;
 const edDlg=$('#ed');
+var edPicURL=null;
+$('#edPic').onclick=async()=>{const pb=$('#edPic'),s=$('#edPicS');pb.disabled=true;s.textContent='Getting the receipt…';
+  // a message would be hidden behind this window as a toast, so it goes in the button itself
+  let msg='';const ok=await showPic(pb.dataset.pic,null,m=>msg=m);pb.disabled=false;s.textContent=ok?'Check the items and prices against it':msg};
 function openEd(init){
   ED={mode:'expense',desc:'',amount:0,date:today(),paidBy:synced()&&SYNC.me||S.paidBy,method:'equal',val:{},...init};
   ED.val={a:'',b:'',pa:50,sa:1,sb:1,...ED.val};
@@ -1666,6 +1716,10 @@ function openEd(init){
   $('#edExp').hidden=$('#edExp2').hidden=pay;$('#edDirW').hidden=!pay;
   $('#edD').value=ED.desc;$('#edA').value=ED.amount?fnum(ED.amount):'';$('#edT').value=ED.date;
   $('#edDel').hidden=!ED.id;
+  // a saved receipt's picture: the button always, a preview when this phone already has it
+  const pic=pay?'':ED.pic||(ED.rc&&ED.rc.pic)||'',pb=$('#edPic'),im=$('#edPicI');
+  pb.hidden=!pic;pb.dataset.pic=pic;im.hidden=true;$('#edPicS').textContent='Check the items and prices against it';
+  if(pic)loadPic(pic,false).then(b=>{if(!b||pb.dataset.pic!==pic)return;if(edPicURL)URL.revokeObjectURL(edPicURL);edPicURL=URL.createObjectURL(b);im.src=edPicURL;im.hidden=false}).catch(()=>{});
   edButtons();edMethod();edPreview();
   edDlg.showModal();
   if(!pay&&!ED.id&&!ED.fromReceipt)$('#edD').focus();
@@ -1777,6 +1831,7 @@ $('#months').onclick=e=>{
   if(e.target.closest('.swhint'))return swOpen();
   if(e.target.closest('[data-clr]'))return clearFilters();
   const pb=e.target.closest('.rpic');if(pb)return showPic(pb.dataset.pic,pb);
+  const mh=e.target.closest('.mh');if(mh)return toggleMonth(mh.parentElement);
   const o=e.target.closest('.ropen');if(o){const id=o.dataset.open;if(selKey()!==id)pickRc(id);else{rcOpen=true;renderRcs()}location.hash='split';return}
   const t=e.target.closest('.rtog');
   if(t){const id=t.dataset.t,box=$('#rc-'+CSS.escape(id)),open=!openRc.has(id);
@@ -1785,7 +1840,7 @@ $('#months').onclick=e=>{
   const b=e.target.closest('.ent');if(b)openEntry(b.dataset.id)};
 function openEntry(id){const x=LG.entries.find(y=>y.id===id&&!y.deleted);if(!x)return;
   if(x.type==='payment')openEd({mode:'payment',id:x.id,amount:x.amount,date:x.date,from:x.from});
-  else openEd({id:x.id,desc:x.desc,amount:x.amount,date:x.date,paidBy:x.paidBy,method:x.method,items:x.items,itemsOwe:x.itemsOwe,pct:x.pct,receiptTotal:x.itemsOwe&&r2(x.itemsOwe.a+x.itemsOwe.b),
+  else openEd({id:x.id,pic:x.rc&&x.rc.pic,desc:x.desc,amount:x.amount,date:x.date,paidBy:x.paidBy,method:x.method,items:x.items,itemsOwe:x.itemsOwe,pct:x.pct,receiptTotal:x.itemsOwe&&r2(x.itemsOwe.a+x.itemsOwe.b),
     val:{a:fnum(x.val&&x.val.a||x.owe.a),b:fnum(x.val&&x.val.b||x.owe.b),pa:x.val&&x.val.pa!=null?x.val.pa:50,sa:x.val&&x.val.sa||1,sb:x.val&&x.val.sb||1}})};
 
 // ----- backup, merge and spreadsheet -----

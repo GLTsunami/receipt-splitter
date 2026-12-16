@@ -66,7 +66,11 @@ Used on phones (mainly Android) and on PC.
   id (`rc.pic`). `tidyPics()` removes unsaved ones after 2 days, those of deleted expenses and of
   expenses over a year old, and keeps at most 30 cloud-backed pictures per phone.
 - **Splitwise import:** reads Splitwise's CSV export; debts paid back come in as payments.
-- **Pages:** Home, Expenses (`#ledger`, search and filters, compact summary tiles), Split receipt
+- **Windows:** forms and the receipt picture are `<dialog>`s opened with `showModal()`, so they stack
+  above each other and the page behind can't scroll (`html:has(dialog[open])`). A toast sits under
+  an open dialog and can't be seen: show messages inside the dialog instead.
+- **Pages:** Home, Expenses (`#ledger`, search and filters, compact summary tiles, months that fold
+  and stay folded, a saved receipt's picture at the top of its expense window), Split receipt
   (`#split`: list of receipts, saved ones folded by default, totals panel, mobile bottom bar with
   "Add to expenses"). Page changes slide with View Transitions, with a fallback when they can't run.
 
