@@ -31,6 +31,11 @@ Used on phones (mainly Android) and on PC.
 - **Firestore rules:** when `firestore.rules` changes, the owner must paste it into the Firebase
   console (Firestore Database, Rules, Publish). Tell them in your answer; you can't publish it.
 - Plain, friendly wording in the UI; no jargon. Respect `prefers-reduced-motion`.
+- **Modular, with engines wherever possible.** New logic goes in an engine in `js/engines/`: plain
+  functions that take what they work on as arguments and return a result, with no page, storage or
+  app-state access, and a unit test in `tests/`. The screen side goes in the `js/ui/` module of its page
+  or window (a new module for a new page or window), and only calls engines and `js/state.js`. Don't
+  put logic back into `index.html`. Add every new file to `FILES` in `sw.js`.
 
 ## Files
 
