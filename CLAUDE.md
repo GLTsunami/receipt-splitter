@@ -54,7 +54,7 @@ Used on phones (mainly Android) and on PC.
   receipt or invoice, Portuguese and English). `rscore()` keeps the one whose items add up to the
   receipt's own subtotal or total, with clean item names. When a receipt reads wrong, add a test case
   for it rather than special-casing one shop. Photos also go through `fixDigits` (misread digits).
-- **Ledger entries:** expense `{id,type:'expense',desc,amount,date,paidBy,method,owe:{a,b},val,items?,itemsOwe?,pct?,rc?,cat?,rep?,src?,by?,created,updated,deleted}`,
+- **Ledger entries:** expense `{id,type:'expense',desc,amount,date,paidBy,method,owe:{a,b},val,items?,itemsOwe?,pct?,rc?,pic?,cat?,rep?,src?,by?,created,updated,deleted}`,
   payment `{type:'payment',from,amount,...}`. Deleting sets `deleted` (soft, with undo). `rc` is the
   full receipt so either phone can reopen it exactly as split. `cleanEntry`/`cleanRc` check every
   field of anything coming from outside (sync, backups, imports).
@@ -79,9 +79,11 @@ Used on phones (mainly Android) and on PC.
   picture is fetched only when someone opens it, so the list stays fast. The expense only stores its
   id (`rc.pic`). `tidyPics()` removes unsaved ones after 2 days, those of deleted expenses and of
   expenses over a year old, and keeps at most 30 cloud-backed pictures per phone.
-  Receipts saved before pictures existed (before 16 Dec 2026) have none: their expense window offers
-  "Add the receipt picture" (choose the PDF or photo). A picture that finishes after the expense was
-  saved is linked to it when ready.
+  Any expense can get a picture afterwards ("Add a receipt picture" in its window, also before saving a
+  new one) or have it replaced (the old one is removed from the shared list). A receipt keeps it in
+  `rc.pic`, any other expense in `pic`: always read it with `picOf(e)` and set it with `setPic(e,id)`.
+  On the Split page, "Add picture" adds one to a typed-in receipt or one read before pictures existed.
+  A picture that finishes after the expense was saved is linked to it when ready.
 - **Splitwise import:** reads Splitwise's CSV export; debts paid back come in as payments.
 - **Windows:** forms and the receipt picture are `<dialog>`s opened with `showModal()`, so they stack
   above each other and the page behind can't scroll (`html:has(dialog[open])`). A toast sits under

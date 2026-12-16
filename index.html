@@ -225,6 +225,8 @@ a.card:hover{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));transfor
 #edRepW{margin-top:4px}
 #edAT{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
 .rgh span{flex:none}
+#edPicR{display:block;margin:-10px 0 10px auto;font-size:13.5px}
+.rpic2 svg{width:16px;height:16px;color:var(--acc)}
 @media(max-width:519px){.cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px 24px 2px 2px;margin:0 -2px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
   .cats::-webkit-scrollbar{display:none}.cats button{flex:none}}
 #edItems{margin:6px 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r,8px);background:var(--card2)}
@@ -737,7 +739,7 @@ dialog.sheet,#zoom{overscroll-behavior:contain}
     <div id="rcs" class="rcs" aria-label="Receipts"></div>
     <div id="rcHold" hidden>
     <div id="rc">
-      <div id="meta"><img id="thumb" alt="Receipt preview" hidden><div class="t"><h2 id="store"></h2><small id="sub"></small></div><button class="ghost" id="rmRc" type="button">Remove receipt</button></div>
+      <div id="meta"><img id="thumb" alt="Receipt preview" hidden><div class="t"><h2 id="store"></h2><small id="sub"></small></div><button class="ghost" id="addPic" type="button" hidden>Add picture</button><button class="ghost" id="rmRc" type="button">Remove receipt</button><input id="addPicF" type="file" accept="image/*,application/pdf,.pdf" multiple hidden></div>
       <div class="tools"><span>Set all to</span><button class="ghost" data-all="a" id="alla"></button><button class="ghost" data-all="s">Shared</button><button class="ghost" data-all="b" id="allb"></button><button class="ghost" id="undo" disabled>Undo</button></div>
       <div id="list"></div>
       <button class="ghost" id="add" type="button">+ Add item</button>
@@ -873,7 +875,7 @@ dialog.sheet,#zoom{overscroll-behavior:contain}
 <dialog id="ed" class="sheet" aria-labelledby="edH">
   <form method="dialog" class="th" id="edF">
     <div class="thhead"><h2 id="edH">Add expense</h2><details class="edmore" id="edMore"><summary aria-label="More options" title="More options">⋯</summary><div class="edmenu"><button type="button" id="edDel">Delete</button></div></details><button class="x" type="button" id="edC" aria-label="Close">×</button></div>
-    <button type="button" class="edpic" id="edPic" hidden><span class="eth"><img id="edPicI" alt="" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span class="et"><b id="edPicT">See the original receipt</b><small id="edPicS">Check the items and prices against it</small></span><span class="chev" aria-hidden="true">›</span></button><input id="edPicF" type="file" accept="image/*,application/pdf,.pdf" multiple hidden>
+    <button type="button" class="edpic" id="edPic" hidden><span class="eth"><img id="edPicI" alt="" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span class="et"><b id="edPicT">See the original receipt</b><small id="edPicS">Check the items and prices against it</small></span><span class="chev" aria-hidden="true">›</span></button><button type="button" class="link" id="edPicR" hidden>Replace the picture</button><input id="edPicF" type="file" accept="image/*,application/pdf,.pdf" multiple hidden>
     <div id="edExp">
       <label class="fld"><span>Description</span><input id="edD" maxlength="60" placeholder="Groceries, dinner, rent…" autocomplete="off"></label>
       <div class="fld"><span>Category</span><div class="cats" id="edCat" role="group" aria-label="Category"></div></div>
@@ -1212,7 +1214,7 @@ function rowHTML(it){
 
 function renderList(){
   const R=S.receipt;
-  document.body.classList.toggle('norc',!!R.none);showThumb();
+  document.body.classList.toggle('norc',!!R.none);showThumb();$('#addPic').hidden=!!(R.none||R.sample||R.pic);
   $('#list').innerHTML=R.items.length?R.items.map(rowHTML).join(''):'<p class="empty">No items found yet. Add them by hand, or try a sharper photo.</p>';
   $('#store').innerHTML=esc(R.store||'Receipt')+(R.sample?'<span class="tag">Sample receipt</span>':'');
   const sv=savedEntry(),day=sv?sv.date:R.date;
@@ -1422,13 +1424,16 @@ async function showThumb(){
   if(thumbFor!==k)return;
   if(thumbURL)URL.revokeObjectURL(thumbURL);thumbURL=b?URL.createObjectURL(b):null;t.hidden=!b;if(b)t.src=thumbURL;
 }
+// where an expense keeps its picture: in its receipt when it has one, otherwise on the expense itself
+const picOf=e=>e&&(e.rc&&e.rc.pic||e.pic)||'';
+function setPic(e,id){if(e.items&&e.items.length){if(!e.rc){const R=rcOfEntry(e).R;delete R.savedId;delete R.raw;e.rc=cleanRc(R)}e.rc.pic=id;delete e.pic}else e.pic=id}
 const PIC_GONE='receipt-splitter-pics-gone';
 let tidying=false;
 async function tidyPics(){
   if(tidying)return;tidying=true;
   try{
     const recs=await PICS.all(),now=Date.now(),cut=new Date(now-365*DAY).toISOString().slice(0,10);
-    const used=new Map();for(const e of LG.entries)if(e.rc&&e.rc.pic)used.set(e.rc.pic,e);
+    const used=new Map();for(const e of LG.entries)if(picOf(e))used.set(picOf(e),e);
     const keep=new Set([S.receipt.pic,S.draft&&S.draft.R.pic].filter(Boolean));
     // deleted (past the time to undo) or more than a year old
     const expired=e=>(e.deleted&&now-(e.updated||0)>2*DAY)||e.date<cut;
@@ -1472,7 +1477,7 @@ async function handle(files){
       R.pic=id;if(S.receipt===R){save();showThumb()}
       // saved to expenses before the picture was ready: give the expense its picture now
       const e=R.savedId&&LG.entries.find(x=>x.id===R.savedId&&!x.deleted);
-      if(e&&e.rc&&!e.rc.pic){e.rc.pic=id;e.updated=Date.now();lsave();push(e);renderLedger();upPic(id).catch(()=>{})}}).catch(()=>{});
+      if(e&&!picOf(e)){setPic(e,id);e.updated=Date.now();lsave();push(e);renderLedger();upPic(id).catch(()=>{})}}).catch(()=>{});
     if(!R.items.length)showErr('No items could be read. Try a flatter, sharper photo in good light, or add the items by hand. You can see what was read under the list.');
     else{toast(`Read ${R.items.length} items${mem?`, ${mem} set the way you split them before`:''}${scans.length?'. Check prices against the photo':''}. Now tap whose each one is, then add it to expenses.`,false);
       $('#mSave').classList.remove('nudge');void $('#mSave').offsetWidth;$('#mSave').classList.add('nudge')}   // point at the save button below
@@ -1496,6 +1501,20 @@ addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/INPUT/.test(document.activeElement.tagName)){e.preventDefault();undo()}
 });
 $('#thumb').onclick=()=>zoomOpen($('#thumb').src);
+// a receipt typed in, or read before pictures were kept: add its picture here (a saved one keeps it too)
+$('#addPic').onclick=()=>$('#addPicF').click();
+$('#addPicF').onchange=async ev=>{
+  const files=[...ev.target.files].filter(f=>/^image\//.test(f.type)||f.type==='application/pdf'||/\.pdf$/i.test(f.name));ev.target.value='';
+  if(!files.length)return;const R=S.receipt,btn=$('#addPic');btn.disabled=true;btn.textContent='Making the picture…';
+  let b=null;try{const imgs=[];for(const f of files){if(/^image\//.test(f.type))imgs.push(f);else imgs.push(...(await readPdf(f,true)).imgs)}b=await makePic(imgs)}catch(err){}
+  btn.disabled=false;btn.textContent='Add picture';
+  if(!b){toast('That file couldn\'t be turned into a picture. Try a PDF or a photo (JPG, PNG).',false);return}
+  const id='p'+uid()+uid();
+  try{await PICS.put({id,blob:b,created:Date.now(),used:Date.now(),up:false})}catch(err){toast('There\'s no room to keep the picture on this device.',false);return}
+  R.pic=id;save();
+  const e=R.savedId&&LG.entries.find(x=>x.id===R.savedId&&!x.deleted);
+  if(e){setPic(e,id);e.updated=Date.now();stamp(e);lsave();push(e);renderLedger();upPic(id).catch(()=>{})}
+  if(S.receipt===R){renderList();toast(e?'Picture kept with the saved expense':'Picture added: it\'s kept with the expense when you add it',false)}};
 $('#zoom').onclick=()=>$('#zoom').close();     // a tap anywhere closes it (Escape too, as for any window)
 $('#undo').onclick=undo;$('#toastU').onclick=()=>{const f=toastFn;hideToast();f&&f()};
 
@@ -1734,14 +1753,15 @@ function entHTML(e){
   if(e.type==='payment'){t=`${nm(e.from)} paid ${nm(other(e.from))}`;sub='Settle up';eff=`<span class="ef ${e.from}"><small>paid</small><b>${esc(efmt(e.amount))}</b></span>`}
   else{const o=other(e.paidBy),v=e.owe[o];t=e.desc;sub=`${CAT[catOf(e)].n}${e.rep||e.src?' · monthly':''} · ${nm(e.paidBy)} paid ${efmt(e.amount)} · ${METHOD[e.method]||''}`;
     eff=v>0?`<span class="ef ${e.paidBy}"><small>${esc(nm(o))} owes</small><b>${esc(efmt(v))}</b></span>`:'<span class="ef"><small>not shared</small></span>'}
-  const items=e.type==='expense'&&e.items&&e.items.length,open=items&&openRc.has(e.id);
+  const items=e.type==='expense'&&e.items&&e.items.length,open=items&&openRc.has(e.id),lone=!items&&e.type==='expense'&&e.pic;
   // found by a receipt item rather than its name: say which
   let subH=esc(sub);
   if(QT.length&&items){const nt=norm(t+' '+sub);if(!QT.every(k=>nt.includes(k))){const hit=e.items.filter(i=>QT.some(k=>norm(i.label).includes(k))).map(i=>i.label);
     if(hit.length)subH=`${hit.length===1?'Item':'Items'}: ${hit.slice(0,2).map(hl).join(', ')}${hit.length>2?` and ${hit.length-2} more`:''}`}}
   return `<li><button type="button" class="ent${e.type==='payment'?' pay':''}" data-id="${esc(e.id)}"><span class="dt"><b>${day}</b>${esc(mon)}</span><span class="ds"><b>${e.type==='payment'?'':`<i class="cdot" style="--cc:${CAT[catOf(e)].c}" aria-hidden="true"></i>`}${hl(t)}</b><small>${subH}</small></span>${eff}</button>${items?`
-    <button type="button" class="rtog" data-t="${esc(e.id)}" aria-expanded="${!!open}" aria-controls="rc-${esc(e.id)}"><span class="chev" aria-hidden="true">›</span>${open?'Hide':'Show'} the ${items} item${items===1?'':'s'}${e.rc&&e.rc.pic?' and receipt':''}</button>
-    <div class="rcp${open?' open':''}" id="rc-${esc(e.id)}"><div>${open?rcpHTML(e):''}</div></div>`:''}</li>`;
+    <button type="button" class="rtog" data-t="${esc(e.id)}" aria-expanded="${!!open}" aria-controls="rc-${esc(e.id)}"><span class="chev" aria-hidden="true">›</span>${open?'Hide':'Show'} the ${items} item${items===1?'':'s'}${picOf(e)?' and receipt':''}</button>
+    <div class="rcp${open?' open':''}" id="rc-${esc(e.id)}"><div>${open?rcpHTML(e):''}</div></div>`:''}${lone?`
+    <button type="button" class="rtog rpic2" data-pic="${esc(e.pic)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>See the receipt</button>`:''}</li>`;
 }
 // the receipt behind an expense: who had which item, and how that adds up to each share
 const openRc=new Set();
@@ -1857,25 +1877,29 @@ $('#edPic').onclick=async()=>{const pb=$('#edPic'),s=$('#edPicS');if(!pb.dataset
   // a message would be hidden behind this window as a toast, so it goes in the button itself
   let msg='';const ok=await showPic(pb.dataset.pic,null,m=>msg=m);pb.disabled=false;s.textContent=ok?'Check the items and prices against it':msg};
 // a receipt saved before pictures were kept: choose its PDF or photo to keep one with the expense
+$('#edPicR').onclick=()=>$('#edPicF').click();
 $('#edPicF').onchange=async ev=>{
   const files=[...ev.target.files].filter(f=>/^image\//.test(f.type)||f.type==='application/pdf'||/\.pdf$/i.test(f.name));ev.target.value='';
   const pb=$('#edPic'),s=$('#edPicS'),e=ED&&ED.id&&LG.entries.find(x=>x.id===ED.id&&!x.deleted);
-  if(!files.length||!e)return;
+  if(!files.length||!ED)return;
   pb.disabled=true;s.textContent='Making the picture…';
   let b=null;try{const imgs=[];for(const f of files){if(/^image\//.test(f.type))imgs.push(f);else imgs.push(...(await readPdf(f,true)).imgs)}b=await makePic(imgs)}catch(err){}
   pb.disabled=false;
   if(!b){s.textContent='That file couldn\'t be turned into a picture. Try a PDF or a photo (JPG, PNG).';return}
   const id='p'+uid()+uid();
   try{await PICS.put({id,blob:b,created:Date.now(),used:Date.now(),up:false})}catch(err){s.textContent='There\'s no room to keep the picture on this device.';return}
-  if(!e.rc){const R=rcOfEntry(e).R;delete R.savedId;delete R.raw;e.rc=cleanRc(R)}
-  e.rc.pic=id;e.updated=Date.now();stamp(e);lsave();push(e);renderLedger();upPic(id).catch(()=>{});
+  // a saved expense keeps it straight away; a new one when it is saved
+  const old=e?picOf(e):ED.pic||'';
+  if(e){setPic(e,id);e.updated=Date.now();stamp(e);lsave();push(e);renderLedger();upPic(id).catch(()=>{})}
   if(ED.rc)ED.rc.pic=id;ED.pic=id;
-  if(S.receipt.savedId===e.id){S.receipt.pic=id;save();showThumb()}
-  edPicShow(id);s.textContent='Kept with this expense. Tap to see it.';
+  if((e&&S.receipt.savedId===e.id)||(!e&&ED.fromReceipt)){S.receipt.pic=id;save();showThumb()}
+  // the picture it replaces goes from the shared list (this device tidies its own copy later)
+  if(old&&old!==id&&e&&synced()&&RSSync.delPic)RSSync.delPic(old).catch(()=>{});
+  edPicShow(id);s.textContent=e?'Kept with this expense. Tap to see it.':'Kept with this expense when you save it.';
 };
 function edPicShow(pic){const pb=$('#edPic'),im=$('#edPicI');
-  pb.dataset.pic=pic;im.hidden=true;$('#edPicT').textContent=pic?'See the original receipt':'Add the receipt picture';
-  $('#edPicS').textContent=pic?'Check the items and prices against it':'Saved before pictures were kept. Choose the PDF or photo to keep it here.';
+  pb.dataset.pic=pic;im.hidden=true;$('#edPicT').textContent=pic?'See the original receipt':'Add a receipt picture';
+  $('#edPicS').textContent=pic?'Check the items and prices against it':'A photo or PDF of the receipt, kept with this expense';$('#edPicR').hidden=!pic;
   if(pic)loadPic(pic,false).then(b=>{if(!b||pb.dataset.pic!==pic)return;if(edPicURL)URL.revokeObjectURL(edPicURL);edPicURL=URL.createObjectURL(b);im.src=edPicURL;im.hidden=false}).catch(()=>{});
 }
 function openEd(init){
@@ -1895,7 +1919,7 @@ function openEd(init){
   // a saved receipt's picture: the button always, a preview when this phone already has it
   // (or, for a receipt saved before pictures were kept, a way to add one)
   const pic=pay?'':ED.pic||(ED.rc&&ED.rc.pic)||'';
-  $('#edPic').hidden=!pic&&(pay||!ED.id||!(ED.items&&ED.items.length));edPicShow(pic);
+  $('#edPic').hidden=pay;edPicShow(pic);
   edButtons();edMethod();edPreview();
   edDlg.showModal();
   if(!pay&&!ED.id&&!ED.fromReceipt)$('#edD').focus();
@@ -1985,14 +2009,16 @@ $('#edS').onclick=()=>{
     rec.cat=CAT[ED.cat]?ED.cat:'other';
     if(ED.items){rec.items=ED.items;rec.itemsOwe=ED.itemsOwe;if(ED.pct!=null)rec.pct=ED.pct;if(ED.rc)rec.rc=ED.rc}
     // the picture may have finished after the form opened
-    if(rec.rc&&!rec.rc.pic&&ED.fromReceipt&&S.receipt.pic)rec.rc.pic=S.receipt.pic}
+    if(rec.rc&&!rec.rc.pic&&ED.fromReceipt&&S.receipt.pic)rec.rc.pic=S.receipt.pic;
+    if(rec.rc&&ED.pic)rec.rc.pic=ED.pic}
   let e=ED.id&&LG.entries.find(x=>x.id===ED.id);
   if(e)Object.assign(e,rec,{updated:now});else{e={id:uid()+uid(),created:now,updated:now,...rec};LG.entries.push(e)}
   // monthly: switched here on the expense itself, or (for a copy) on the expense it came from
   if(rec.type==='expense'&&!$('#edRepW').hidden){const o=ED.org||(e.src?null:e);
     if(o&&!!o.rep!==ED.repOn){if(ED.repOn)o.rep=repStart(o.date);else delete o.rep;if(o!==e){o.updated=now;stamp(o);push(o)}}}
+  if(rec.type==='expense'&&ED.pic&&picOf(e)!==ED.pic)setPic(e,ED.pic);     // a picture added before saving
   stamp(e);lsave();push(e);persistOnce();edDlg.close();runRepeats();renderLedger();
-  if(e.rc&&e.rc.pic)upPic(e.rc.pic).catch(()=>{});      // its picture, to the shared list
+  if(picOf(e))upPic(picOf(e)).catch(()=>{});      // its picture, to the shared list
   if(ED.fromReceipt){S.receipt.savedId=e.id;S.receipt.base=sig();delete S.receipt.sample;save();renderTotals();toast(ED.id?'Saved expense updated':'Added to expenses',()=>{location.hash='expenses'},'View')}
   else if(!$('#split').hidden)toast(rec.type==='payment'?'Payment recorded':ED.id?'Expense updated':'Expense added',()=>{location.hash='expenses'},'View');
   else toast(rec.type==='payment'?'Payment recorded':ED.id?'Expense updated':'Expense added',false);
@@ -2025,7 +2051,7 @@ $('#fres').onclick=e=>{if(e.target.id==='fclr')clearFilters()};
 $('#months').onclick=e=>{
   if(e.target.closest('.swhint'))return swOpen();
   if(e.target.closest('[data-clr]'))return clearFilters();
-  const pb=e.target.closest('.rpic');if(pb)return showPic(pb.dataset.pic,pb);
+  const pb=e.target.closest('.rpic,.rpic2');if(pb)return showPic(pb.dataset.pic,pb);
   const mh=e.target.closest('.mh');if(mh)return toggleMonth(mh.parentElement);
   const o=e.target.closest('.ropen');if(o){const id=o.dataset.open;if(selKey()!==id)pickRc(id);else{rcOpen=true;renderRcs()}location.hash='split';return}
   const t=e.target.closest('.rtog');
@@ -2035,7 +2061,7 @@ $('#months').onclick=e=>{
   const b=e.target.closest('.ent');if(b)openEntry(b.dataset.id)};
 function openEntry(id){const x=LG.entries.find(y=>y.id===id&&!y.deleted);if(!x)return;
   if(x.type==='payment')openEd({mode:'payment',id:x.id,amount:x.amount,date:x.date,from:x.from});
-  else openEd({id:x.id,pic:x.rc&&x.rc.pic,cat:x.cat||'',rep:x.rep||'',src:x.src||'',desc:x.desc,amount:x.amount,date:x.date,paidBy:x.paidBy,method:x.method,items:x.items,itemsOwe:x.itemsOwe,pct:x.pct,receiptTotal:x.itemsOwe&&r2(x.itemsOwe.a+x.itemsOwe.b),
+  else openEd({id:x.id,pic:picOf(x),cat:x.cat||'',rep:x.rep||'',src:x.src||'',desc:x.desc,amount:x.amount,date:x.date,paidBy:x.paidBy,method:x.method,items:x.items,itemsOwe:x.itemsOwe,pct:x.pct,receiptTotal:x.itemsOwe&&r2(x.itemsOwe.a+x.itemsOwe.b),
     val:{a:fnum(x.val&&x.val.a||x.owe.a),b:fnum(x.val&&x.val.b||x.owe.b),pa:x.val&&x.val.pa!=null?x.val.pa:50,sa:x.val&&x.val.sa||1,sb:x.val&&x.val.sb||1}})};
 
 // ----- backup, merge and spreadsheet -----
@@ -2075,6 +2101,7 @@ function cleanEntry(x){
   if(typeof x.cat==='string'&&CAT[x.cat])e.cat=x.cat;
   if(typeof x.rep==='string'&&/^\d{4}-\d\d$/.test(x.rep))e.rep=x.rep;
   if(typeof x.src==='string'&&x.src.length<=40&&x.src)e.src=x.src;
+  if(!e.rc&&typeof x.pic==='string'&&/^p[a-z0-9]{6,30}$/.test(x.pic))e.pic=x.pic;
   return e;
 }
 function cleanRc(r){
