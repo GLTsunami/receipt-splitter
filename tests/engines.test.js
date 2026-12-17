@@ -122,6 +122,49 @@ test('new since you last looked: what the other person added or changed', ()=>{
   assert.equal(unseen(L,'',10).kind.size,0);     // not shared: no other phone
 });
 
+// a photo of a butcher's receipt (made-up shop and address), as Tesseract read it: each item's name on
+// one line, then quantity, unit price, VAT rate and total on the next; misread bits left in
+const TWO_LINE=`TALHO EXEMPLO
+SEDE: R. DO EXEMPLO LTIO LOJA
+1000-001 Lisboa
+NIF:; 123456789
+Fatura Simplificada
+Natureza: Fatura Simplificada
+2026-12-09 14:48 Geral
+FS SIN21/00001 Original Ter:5
+Quant. Pr. Unit, [VA Desc. Total
+mo SEE. . é % —— Se at 206 am na pa sia ao dra
+Carne Porco Merces
+8,692 6,98 6% 4,83
+Hamburguer - Preparado de Carne
+4 0,99 6% 3,96
+Bife de Frango
+0,478 8,98 6% 4,29
+Itens: 6
+Total 13,068 EUR
+Forma Pag. MULTIBANCO 13,08
+Tva Incluído a Taxa Indicada
+Taxa Valor Iva Base Imp. Valor Total
+6% O,74 ASA 13,08
+ATCUD: JFB3HCb8-B0001`;
+
+test('names on one line, quantity, price and VAT rate on the next', ()=>{
+  const R=parseReceipt(TWO_LINE);
+  assert.deepEqual(R.items.map(i=>[i.label||i.name,i.price]),[['Carne Porco Merces',4.83],['Hamburguer - Preparado de Carne',3.96],['Bife de Frango',4.29]]);
+  assert.equal(R.items[1].qty,4);
+  assert.equal(R.total,13.08);
+  assert.equal(R.date,'2026-12-09');
+  // another reading of the same photo: the big bold "Total" came out as "otalL", and 6% as 6X
+  const R2=parseReceipt(TWO_LINE.replace('Total 13,068 EUR','otalL 13,08 EUR').replace('0,478 8,98 6% 4,29','8,478 8,98 6X 4,29'));
+  assert.deepEqual(R2.items.map(i=>i.price),[4.83,3.96,4.29]);
+  assert.equal(R2.total,13.08);
+});
+
+test('a last line that equals the items is only a total when it says so or the payment agrees', ()=>{
+  const R=parseReceipt('LOJA\nPao 1,00\nLeite 2,00\nQueijo 3,00\nSUBTOTAL 6,00\nTOTAL 6,00');
+  assert.deepEqual(R.items.map(i=>i.price),[1,2,3]);
+});
+
 test('helpers', ()=>{
   assert.equal(norm('Água'),'agua');
   assert.equal(pnum('12,50'),12.5);

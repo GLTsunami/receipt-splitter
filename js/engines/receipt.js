@@ -73,9 +73,13 @@ function parseGeneric(text){
       if(!qx){const nums=tail[0].trim().split(/\s+/).filter(t=>/^\d+$/.test(t)).map(Number);const q=nums.find(q=>q>1&&q<100);if(q)qty=q}
       name=name.slice(0,tail.index).trim()}
     if(!amt&&!/\p{L}{2}/u.test(name))return;
-    // only figures (and units): they belong to the line above, e.g. a weighed item "0,856 kg x 1,29 €/kg"
+    // only figures (and units): they belong to the line above, e.g. a weighed item "0,856 kg x 1,29 €/kg",
+    // or a table's "quantity, unit price, VAT rate, total" under the item's name ("0,692 6,98 6% 4,83").
+    // Not a VAT summary: that line starts with the rate ("6% 0,74 12,34 13,08"), or sits under a VAT heading.
     if(!/\p{L}{2}/u.test(name.replace(/\b(kg|un|uni|und|lt?|x|eur|gr?|ml|cl)\b|€\/?\p{L}*/giu,''))){
-      if(pending&&pendAt===i-1&&!/%/.test(l)){name=pending;pending=null}else return}
+      if(pending&&pendAt===i-1&&!/^[-−]?\d{1,2}(?:[.,]\d+)?\s*%/.test(l)&&!G_TAX.test(norm(pending))){
+        const fq=name.match(/^(\d{1,3})(?:\s|$)/);if(fq&&+fq[1]>1&&qty===1)qty=+fq[1];      // a whole number first: how many
+        name=pending;pending=null}else return}
     const t=norm(name+' '+(m[0].match(/%/)?'%':''));
     let kind='item';
     const notTot=/^total (?:de |do |da |dos |das )?(iva|vat|tax|desconto|poupanca|pontos|points|items?|artigos|savings?|quantidade|qty)/.test(t)||/\b(pontos|points|poupado|saved|poupou)\b/.test(t);
@@ -117,7 +121,15 @@ function parseGeneric(text){
       else if(c.kind==='tax')R.adjustments.push({label:c.name.slice(0,60),amount:r2(-Math.abs(c.amt)),kind:'fee',on:true,_t:'tax'});
     }
   });
+  // a total whose word was misread ("otalL 13,08") comes out as one more item: an item that equals all the
+  // items above it, when it still looks like "total" or a payment line paid that amount, is the total
+  for(let k=2;k<run.length;k++){const above=r2(run.slice(0,k).reduce((s,i)=>s+i.price-i.discount,0)),it=run[k];
+    if(Math.abs(it.price-above)<.015&&(/^t?[o0]ta[l1i]/.test(norm(it.name).replace(/[^a-z0-9]/g,''))||C.some(c=>c.kind==='pay'&&Math.abs(Math.abs(c.amt)-above)<.015))){
+      if(R.total==null)R.total=it.price;run.length=k;break}}
   R.items=run;
+  // no total could be read (a photo misread "13,08" as "13,068"): what was paid is the total, when the
+  // items add up to it exactly (a cash line, "Numerário 20,00", doesn't)
+  if(R.total==null&&run.length){const sum=r2(run.reduce((s,i)=>s+i.price-i.discount,0)),paid=C.find(c=>c.kind==='pay'&&Math.abs(Math.abs(c.amt)-sum)<.015);if(paid)R.total=Math.abs(paid.amt)}
   // keep only the extras that make the bill add up (prices with tax included list the tax just for information)
   const near=(a,b)=>Math.abs(a-b)<.015,net=run.reduce((s,i)=>s+i.price-i.discount,0),base=R.subtotal!=null?R.subtotal:net;
   if(R.total!=null){
