@@ -130,7 +130,12 @@
   <section class="card remc" id="gcal" hidden>
     <h2>Google Calendar</h2>
     <p class="note" id="gcS" aria-live="polite"></p>
-    <div class="acts"><button type="button" class="btn" id="gcOn">Connect Google Calendar</button><button type="button" class="btn" id="gcNow" hidden>Sync now</button><button type="button" class="ghost" id="gcOff" hidden>Disconnect</button></div>
+    <div id="gcPickW" hidden>
+      <label class="fld"><span>Google calendar to keep the same</span><select id="gcPick"></select></label>
+      <p class="note">Its events from two months ago on show in the app for both of you, and the app's go into it.</p>
+      <div class="acts"><button type="button" class="btn" id="gcUse">Use this calendar</button><button type="button" class="ghost" id="gcCancel">Cancel</button></div>
+    </div>
+    <div class="acts" id="gcBtns"><button type="button" class="btn" id="gcOn">Connect Google Calendar</button><button type="button" class="btn" id="gcNow" hidden>Sync now</button><button type="button" class="ghost" id="gcOff" hidden>Disconnect</button></div>
   </section>
 </main>
 

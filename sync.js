@@ -113,7 +113,7 @@ function use(h) {
   if (A.applyNotes) unsub.push(onSnapshot(notes(), snap => {
     A.applyNotes(snap.docs.map(d => ({ ...d.data(), id: d.id })), !snap.metadata.fromCache);
   }, e => { if (e && e.code === 'permission-denied' && A.notesBlocked) A.notesBlocked(); else status({ error: errText(e) }); }));
-  if (A.applyHub) unsub.push(onSnapshot(hub(), snap => {
+  if (A.applyHub) unsub.push(onSnapshot(hub(), { includeMetadataChanges: true }, snap => {
     A.applyHub(snap.docs.map(d => ({ ...d.data(), id: d.id })), !snap.metadata.fromCache);
   }, e => { if (e && e.code === 'permission-denied' && A.hubBlocked) A.hubBlocked(); else status({ error: errText(e) }); }));
 }
@@ -169,8 +169,9 @@ async function signInWith(fn) {
 // Google Calendar (js/ui/gcal.js): a pop-up asks Google for leave to keep the app's own calendar in the
 // person's Google account, and gives an access key that lasts about an hour. It signs in on a second,
 // separate copy of Firebase kept only in memory, so the shared list's sign-in is never touched.
-// Leave asked: calendars the app makes, and the list of the person's calendars (to find its own again).
-const CAL_SCOPES = ['https://www.googleapis.com/auth/calendar.app.created', 'https://www.googleapis.com/auth/calendar.calendarlist.readonly'];
+// Leave asked: the events in the person's calendars (to keep the chosen one the same), the list of their
+// calendars (to choose one), and calendars the app makes (a new Casa).
+const CAL_SCOPES = ['https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/calendar.calendarlist.readonly', 'https://www.googleapis.com/auth/calendar.app.created'];
 let calAuth = null;
 async function calendarToken() {
   if (!firebaseConfig || !firebaseConfig.apiKey) throw new Error('off');

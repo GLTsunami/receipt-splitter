@@ -33,7 +33,8 @@ export function removeRecord(r){
 // the other phone's things: merged with this phone's, field by field; whatever this phone has newer goes up
 let loaded=false;
 // whether this phone has the shared list's things (always, without a shared list): Google Calendar waits for it
-export const hubLoaded=()=>loaded||!synced();
+const since=Date.now();
+export const hubLoaded=()=>loaded||!synced()||Date.now()-since>20000;   // (or, with no answer, after 20 s: merging is safe either way)
 export function applyHub(remote,complete){
   if(complete)loaded=true;
   const r=mergeHub(HUB.list,remote.map(cleanRecord).filter(Boolean),complete);

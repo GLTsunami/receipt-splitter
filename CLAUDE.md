@@ -209,21 +209,28 @@ module, a place on Home or More, tests and Portuguese, the way these are built.
   abbreviations and plurals allowed) are offered to tick off. Meals' ingredients go to the shopping list (`shoppingList`:
   one called Shopping list or Compras, else the first pinned list, else a new one), leaving out those already on it.
   Google Calendar, both ways (More page; engine `engines/gcal.js`, page side `ui/gcal.js`): each person
-  connects their own Google account; the app makes (or finds again, by `receipt-splitter` in its description) a
-  calendar called Casa there, and keeps it the same as the app's calendar. The shared list joins the two people's.
-  Google's leave comes from a pop-up (`RSSync.calendarToken` in sync.js: a second Firebase sign-in kept in memory,
-  scopes `calendar.app.created` and `calendar.calendarlist.readonly`) and lasts about an hour (kept in
-  `receipt-splitter-gcal-key`); after that, "Sync now" (More, or a bar on the Calendar page when changes wait) asks
-  again. While the key is good it syncs 4 s after a change, every 5 minutes and when the app comes back.
-  Each Google event carries `extendedProperties.private` {rs: hub id, rsk: kind, who}; `receipt-splitter-gcal`
-  keeps the calendar id and, per hub id, what was last synced ({g, s: `sig`, u: Google's updated}). `planSync`
-  decides: events change on either side (newer wins), deleting on either side deletes on the other, an event
-  made in Google comes into the app; chores (on their next due day) and documents (on their end date) show in
-  Google as all-day "Chore: ..." / "Runs out: ..." and are changed in the app only. A repeating event's single
-  changed days stay in Google. Google keeps an event's length and anything the app doesn't know. With Google
-  connected, the app leaves event reminders to Google (on time, app closed or not).
-  Owner setup (once, in Google Cloud for the Firebase project): turn on the Google Calendar API, and on the
-  OAuth consent screen add the two scopes and both Google accounts as test users.
+  connects their own Google account and chooses which of their calendars to keep the same as the app's (their
+  main one is offered first; or a new one called Casa, found again by `receipt-splitter` in its description).
+  The shared list joins the two people's. Events from 60 days ago on are looked at (`planSync`'s `from`);
+  older ones are left as they are on both sides. Google's leave comes from a pop-up (`RSSync.calendarToken` in
+  sync.js: a second Firebase sign-in kept in memory; scopes `calendar.events`, `calendar.calendarlist.readonly`,
+  `calendar.app.created`) and lasts about an hour (kept in `receipt-splitter-gcal-key`); after that, "Sync now"
+  (More, or a bar on the Calendar page when changes wait) asks again. While the key is good it syncs 4 s after
+  a change, every 5 minutes and when the app comes back; it waits until the shared list has loaded (the hub's
+  snapshot listens with includeMetadataChanges, so the server's answer is heard even when nothing changed).
+  Each Google event carries `extendedProperties.private` {rs: hub id, rsk: kind, who}; an event made in Google
+  only gets these added (PATCH), nothing else of it changes. `receipt-splitter-gcal` keeps the calendar and,
+  per hub id, what was last synced ({g, s: `sig`, u: Google's updated}). `planSync` decides: events change on
+  either side (newer wins), deleting on either side deletes on the other, an event made in Google comes into
+  the app; an invitation organised by someone else always follows Google. `toGoogle` keeps what didn't change
+  written Google's way (a repeat the app can't show exactly, a formatted description, time zone, reminders).
+  Chores (on their next due day) and documents (on their end date) show in Google as all-day "Chore: ..." /
+  "Runs out: ..." and are changed in the app only. A repeating event's single changed days stay in Google. With
+  Google connected, the app leaves event reminders to Google (on time, app closed or not). A change Google
+  refuses is skipped and the rest still go.
+  Owner setup (done once, in Google Cloud for the Firebase project): the Google Calendar API turned on, and the
+  three scopes on the OAuth consent screen's Data access. The consent screen is "In production" (no test users;
+  Google shows an "unverified app" warning once).
   Navigation: on phones the tabs are a bar at the bottom with icons (Home, Expenses, Split, Notes, More); `#mini` and
   the toast sit above it. On wider screens the same five are the tabs at the top.
 - **New since you last looked:** `unseen(entries,me,since)` (ledger engine) finds the entries the other

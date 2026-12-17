@@ -111,3 +111,34 @@ test('chores and documents: the app decides; leftovers and copies are cleared', 
   // one changed day of a repeating event is left alone
   assert.equal(planSync([],[{id:'i',recurringEventId:'r',status:'confirmed',start:{date:'2026-12-01'},summary:'x'}],{},TZ).create.length,0);
 });
+
+test('what didn\'t change stays as Google wrote it', ()=>{
+  const g={id:'x',updated:'u',summary:'Yoga',description:'<b>Bring</b> a mat',start:{dateTime:'2026-12-18T09:00:00+00:00',timeZone:'Europe/London'},end:{dateTime:'2026-12-18T10:15:00+00:00',timeZone:'Europe/London'},
+    recurrence:['RRULE:FREQ=WEEKLY;BYDAY=MO,TH'],reminders:{useDefault:true}};
+  const f=fromGoogle(g),r=newRecord('event','e1',1,'a',f);
+  const same=toGoogle(r,g,TZ);
+  assert.equal(same.description,'<b>Bring</b> a mat');assert.deepEqual(same.start,g.start);assert.deepEqual(same.recurrence,g.recurrence);assert.deepEqual(same.reminders,{useDefault:true});
+  assert.ok(sameAs(r,g,TZ));
+  // only the title changed in the app: only the title is rewritten
+  const t=toGoogle(change(r,{title:'Pilates'},5),g,TZ);
+  assert.equal(t.summary,'Pilates');assert.deepEqual(t.recurrence,g.recurrence);assert.equal(t.description,g.description);
+  // the repeat changed in the app: written the app's way
+  assert.deepEqual(toGoogle(change(r,{repeat:'month'},5),g,TZ).recurrence,['RRULE:FREQ=MONTHLY']);
+  assert.deepEqual(toGoogle(change(r,{remind:'10m'},5),g,TZ).reminders,{useDefault:false,overrides:[{method:'popup',minutes:10}]});
+});
+
+test('an invitation from someone else: Google\'s copy always wins', ()=>{
+  const a=ev('a1'),g={...G(a),organizer:{email:'boss@x.y',self:false}},map=synced([a]);
+  const a2=change(a,{title:'Mine now'},5e12);
+  let p=planSync([a2],[g],map,TZ);assert.equal(p.update.length,0);assert.equal(p.pull.length,0);
+  p=planSync([a2],[{...g,summary:'Moved',updated:'2026-12-17T12:00:00Z'}],map,TZ);assert.equal(p.pull[0].f.title,'Moved');
+  p=planSync([change(a,{deleted:true},5e12)],[g],map,TZ);assert.equal(p.remove.length,0);assert.deepEqual(p.forget,['a1']);
+});
+
+test('only from a day on: older events are left alone on both sides', ()=>{
+  const oldOne=ev('o1',{date:'2026-09-01'}),oldRep=ev('o2',{date:'2026-09-01',repeat:'week'}),cur=ev('c1',{date:'2026-12-20'});
+  const map=synced([oldOne,oldRep,cur]);
+  const p=planSync([oldOne,oldRep,cur],[G(oldRep),G(cur)],map,TZ,undefined,'2026-10-18');
+  assert.deepEqual(p,{insert:[],update:[],remove:[],pull:[],create:[],link:[],forget:[]});
+  assert.deepEqual(planSync([ev('n1',{date:'2026-09-01'})],[],{},TZ,undefined,'2026-10-18').insert,[]);
+});

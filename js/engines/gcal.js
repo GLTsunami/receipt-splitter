@@ -35,12 +35,17 @@ export function toGoogle(r,g,tz,label=(k,t)=>t){
   const e={...(g||{}),extendedProperties:{...((g&&g.extendedProperties)||{}),private:priv}};
   delete e.etag;delete e.updated;delete e.htmlLink;delete e.iCalUID;delete e.created;delete e.creator;delete e.organizer;delete e.sequence;
   if(r.kind==='event'){
-    e.summary=r.title;e.description=r.note||'';priv.who=r.who||'';
-    if(r.time){const [y,m,d]=day.split('-').map(Number),[h,mi]=r.time.split(':').map(Number),st=new Date(y,m-1,d,h,mi);
+    // what is the same as Google's copy stays written Google's way (a formatted description, a repeat
+    // the app can't show exactly, a time zone, the calendar's own reminders): only what changed is rewritten
+    const f=g&&g.start?fromGoogle(g):null,same=k=>!!f&&(f[k]??'')===(r[k]??'');
+    e.summary=same('title')?g.summary:r.title;e.description=same('note')?(g.description||''):(r.note||'');priv.who=r.who||'';
+    if(same('date')&&same('time')){e.start=g.start;e.end=g.end}
+    else if(r.time){const [y,m,d]=day.split('-').map(Number),[h,mi]=r.time.split(':').map(Number),st=new Date(y,m-1,d,h,mi);
       e.start={dateTime:local(st),timeZone:tz};e.end={dateTime:local(new Date(st.getTime()+((s&&s.min)||60)*6e4)),timeZone:tz}}
     else{e.start={date:day};e.end={date:addDays(day,(s&&s.days)||1)}}
-    e.recurrence=r.repeat?[`RRULE:FREQ=${{day:'DAILY',week:'WEEKLY',month:'MONTHLY',year:'YEARLY'}[r.repeat]}`]:[];
-    e.reminders={useDefault:false,overrides:r.remind?[{method:'popup',minutes:r.time?MIN[r.remind]:(r.remind==='1d'?900:0)}]:[]};
+    e.recurrence=same('repeat')?(g.recurrence||[]):r.repeat?[`RRULE:FREQ=${{day:'DAILY',week:'WEEKLY',month:'MONTHLY',year:'YEARLY'}[r.repeat]}`]:[];
+    e.reminders=f&&(same('remind')||(!('remind' in f)&&!r.remind))?(g.reminders||{useDefault:true})
+      :{useDefault:false,overrides:r.remind?[{method:'popup',minutes:r.time?MIN[r.remind]:(r.remind==='1d'?900:0)}]:[]};
   }else{
     // a chore on its next due day, a document on the day it runs out: all day, not making anyone busy,
     // no reminder from Google (the app has its own)
@@ -82,21 +87,28 @@ export const sameAs=(r,g,tz,label)=>{const a=toGoogle(r,g,tz,label);
 //   create [{g,f}]   a new event made in Google, to add to the app (then tag it in Google)
 //   link [{r,g}]     the same on both sides: only remember it
 //   forget [id]      nothing to remember any more
-export function planSync(records,events,map,tz,label){
+// from: the first day looked at ('' for all): events that ended before it are left as they are on both
+// sides (Google is only asked for what is on or after it). An event organised by someone else (an
+// invitation) can't be changed from here: Google's copy always wins.
+export function planSync(records,events,map,tz,label,from=''){
   const out={insert:[],update:[],remove:[],pull:[],create:[],link:[],forget:[]};
+  const old=r=>!!from&&r.kind==='event'&&!r.repeat&&r.date<from;
+  const theirs=g=>!!(g&&g.organizer&&g.organizer.self===false);
   const byRs=new Map(),recs=new Map(records.filter(r=>KINDS.includes(r.kind)).map(r=>[r.id,r]));
   for(const g of events){if(g.recurringEventId)continue;   // one changed day of a repeating event: left to Google
     const p=(g.extendedProperties&&g.extendedProperties.private)||{};
     if(p.rs){const o=byRs.get(p.rs);if(!o||(o.status==='cancelled'&&g.status!=='cancelled'))byRs.set(p.rs,g);else if(g.status!=='cancelled')out.remove.push(g)}  // a second copy: removed
     else if(g.status!=='cancelled'&&(!g.eventType||g.eventType==='default')&&g.start)out.create.push({g,f:fromGoogle(g)})}
   for(const r of recs.values()){
+    if(old(r)&&!byRs.has(r.id))continue;
     const g=byRs.get(r.id),live=g&&g.status!=='cancelled',m=map[r.id],rch=!m||sig(r)!==m.s,gch=!m||!g||g.updated!==m.u;
     if(wanted(r)){
       if(!live){
         // gone from Google: an event deleted there (and not changed here since) is deleted here too
         if(m&&r.kind==='event'&&!rch)out.pull.push({r,g,f:{deleted:true}});
         else out.insert.push(r);
-      }else if(r.kind!=='event'){if(rch||gch)out.update.push({r,g});else if(!m)out.link.push({r,g})}
+      }else if(theirs(g)){if(gch)out.pull.push({r,g,f:fromGoogle(g)});else if(!m)out.link.push({r,g})}
+      else if(r.kind!=='event'){if(rch||gch)out.update.push({r,g});else if(!m)out.link.push({r,g})}
       else if(!m){if(sameAs(r,g,tz,label))out.link.push({r,g});else if(Date.parse(g.updated||0)>(r.updated||0))out.pull.push({r,g,f:fromGoogle(g)});else out.update.push({r,g})}
       else if(rch&&gch){if(Date.parse(g.updated||0)>(r.updated||0))out.pull.push({r,g,f:fromGoogle(g)});else out.update.push({r,g})}
       else if(rch)out.update.push({r,g});
@@ -104,7 +116,8 @@ export function planSync(records,events,map,tz,label){
     }else{
       // deleted here (or a chore or document no longer shown): out of Google, unless the event was
       // changed in Google after it was deleted here; then it comes back
-      if(live){if(r.kind==='event'&&r.deleted&&m&&gch&&Date.parse(g.updated||0)>((r.t&&r.t.deleted)||r.updated||0))out.pull.push({r,g,f:{...fromGoogle(g),deleted:false}});else out.remove.push(g)}
+      if(live&&theirs(g)){if(m)out.forget.push(r.id)}
+      else if(live){if(r.kind==='event'&&r.deleted&&m&&gch&&Date.parse(g.updated||0)>((r.t&&r.t.deleted)||r.updated||0))out.pull.push({r,g,f:{...fromGoogle(g),deleted:false}});else out.remove.push(g)}
       if(m&&!live)out.forget.push(r.id);
     }
   }
