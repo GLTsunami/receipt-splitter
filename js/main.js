@@ -7,6 +7,7 @@ import {runRepeats} from './ui/expenses.js';
 import {showErr, toast} from './ui/feedback.js';
 import './ui/calendar.js';
 import './ui/docs.js';
+import {startGcal} from './ui/gcal.js';
 import {renderHub} from './ui/hub.js';
 import {later} from './ui/later.js';
 import './ui/meals.js';
@@ -43,6 +44,7 @@ renderHub();
 let hubDay=new Date().toDateString();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&new Date().toDateString()!==hubDay){hubDay=new Date().toDateString();renderHub()}});
 startReminders();
+startGcal();
 route();
 renderAccount();
 // the very first time, show what the app does

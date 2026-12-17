@@ -6,7 +6,10 @@ import {addDays, parse, reminders} from '../engines/calendar.js';
 import {tr} from '../lang.js';
 import {HUB} from '../state.js';
 import {toast} from './feedback.js';
+import {gcalOn} from './gcal.js';
 import {onHub, whenText} from './hub.js';
+// with Google Calendar connected, Google reminds of events itself (on time, even with the app closed)
+const mine=()=>gcalOn()?HUB.list.filter(r=>r.kind!=='event'):HUB.list;
 import {me} from './notes.js';
 import {$, today} from '../util.js';
 
@@ -29,7 +32,7 @@ if(!last)last=Date.now();
 let checking=false;
 async function check(){
   if(checking)return;checking=true;
-  try{const now=Date.now(),due=reminders(HUB.list,Math.max(last,now-36*36e5),now,me());
+  try{const now=Date.now(),due=reminders(mine(),Math.max(last,now-36*36e5),now,me());
     last=now;try{localStorage.setItem(LASTK,String(now))}catch(e){}
     if(due.length){const shown=can()?await shownKeys():new Set();
       for(const x of due){if(shown.has(x.key))continue;shown.add(x.key);const m=textOf(x);
@@ -42,7 +45,7 @@ async function check(){
 // the next week's reminders, for sw.js to show while the app is closed
 let schedT=null;
 function schedule(){clearTimeout(schedT);schedT=setTimeout(async()=>{if(!can())return;
-  const now=Date.now(),L=reminders(HUB.list,now,parse(addDays(today(),8)).getTime(),me()).map(x=>({key:x.key,at:x.at,...textOf(x)}));
+  const now=Date.now(),L=reminders(mine(),now,parse(addDays(today(),8)).getTime(),me()).map(x=>({key:x.key,at:x.at,...textOf(x)}));
   try{await (await caches.open(CACHE)).put('schedule',new Response(JSON.stringify(L)))}catch(e){}},500)}
 async function background(){
   try{const reg=await navigator.serviceWorker.ready;if(!reg.periodicSync)return;

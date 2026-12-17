@@ -5,7 +5,7 @@
 // The main page script exposes window.RSApp; this module exposes window.RSSync.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword,
-  createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+  createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, initializeAuth, inMemoryPersistence, browserPopupRedirectResolver } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc,
   collection, onSnapshot, arrayUnion, writeBatch } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
@@ -166,6 +166,23 @@ async function signInWith(fn) {
     send({ state: 'signedout', invite: !!store.get(INVITE), error: errText(e) }); }
 }
 
+// Google Calendar (js/ui/gcal.js): a pop-up asks Google for leave to keep the app's own calendar in the
+// person's Google account, and gives an access key that lasts about an hour. It signs in on a second,
+// separate copy of Firebase kept only in memory, so the shared list's sign-in is never touched.
+// Leave asked: calendars the app makes, and the list of the person's calendars (to find its own again).
+const CAL_SCOPES = ['https://www.googleapis.com/auth/calendar.app.created', 'https://www.googleapis.com/auth/calendar.calendarlist.readonly'];
+let calAuth = null;
+async function calendarToken() {
+  if (!firebaseConfig || !firebaseConfig.apiKey) throw new Error('off');
+  if (!calAuth) calAuth = initializeAuth(initializeApp(firebaseConfig, 'gcal'), { persistence: inMemoryPersistence, popupRedirectResolver: browserPopupRedirectResolver });
+  const p = new GoogleAuthProvider();
+  for (const sc of CAL_SCOPES) p.addScope(sc);
+  if (user && user.email) p.setCustomParameters({ login_hint: user.email });
+  const r = await signInWithPopup(calAuth, p), c = GoogleAuthProvider.credentialFromResult(r);
+  if (!c || !c.accessToken) throw new Error('no-token');
+  return { token: c.accessToken, email: r.user.email || '', expires: Date.now() + 55 * 60e3 };
+}
+
 window.RSSync = {
   google: () => signInWith(() => signInWithPopup(auth, new GoogleAuthProvider())),
   emailIn: (em, pw) => signInWith(() => signInWithEmailAndPassword(auth, em, pw)),
@@ -181,6 +198,7 @@ window.RSSync = {
   getPic: async id => { if (!hid) return null; const s = await getDoc(doc(pics(), id)); if (!s.exists()) return null; const d = s.data(); return fromB64(d.data, d.type); },
   delPic: async id => { if (hid) await deleteDoc(doc(pics(), id)); },
   putNote: n => { if (hid) setDoc(doc(notes(), n.id), clean(n)).catch(e => { if (e && e.code === 'permission-denied' && A.notesBlocked) A.notesBlocked(); else status({ error: errText(e) }); }); },
+  calendarToken,
   putHub: r => { if (hid) setDoc(doc(hub(), r.id), clean(r)).catch(e => { if (e && e.code === 'permission-denied' && A.hubBlocked) A.hubBlocked(); else status({ error: errText(e) }); }); },
   setNames: names => { if (!hid) return; clearTimeout(namesTimer);
     namesTimer = setTimeout(() => updateDoc(doc(db, 'households', hid), { names }).catch(e => status({ error: errText(e) })), 800); }

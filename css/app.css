@@ -907,3 +907,8 @@ dialog.drawdlg[open]{display:flex}
 /* ticking off what a receipt bought */
 .shopl{margin:8px 0 0}
 .shopl small{display:block;color:var(--mute);font-size:13px}
+
+/* Google Calendar */
+.remc+.remc{margin-top:16px}
+.remc .acts{margin-top:10px}
+.gcbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 14px;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:var(--r,8px);background:var(--card)}

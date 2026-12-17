@@ -3,7 +3,7 @@
 import {diffDays, parse} from '../engines/calendar.js';
 import {change, cleanRecord, mergeHub, newRecord} from '../engines/hub.js';
 import {LOC, tr} from '../lang.js';
-import {HUB, hsave, nm, pushHub} from '../state.js';
+import {HUB, hsave, nm, pushHub, synced} from '../state.js';
 import {toast} from './feedback.js';
 import {me} from './notes.js';
 import {esc, uid} from '../util.js';
@@ -31,7 +31,11 @@ export function removeRecord(r){
 }
 
 // the other phone's things: merged with this phone's, field by field; whatever this phone has newer goes up
+let loaded=false;
+// whether this phone has the shared list's things (always, without a shared list): Google Calendar waits for it
+export const hubLoaded=()=>loaded||!synced();
 export function applyHub(remote,complete){
+  if(complete)loaded=true;
   const r=mergeHub(HUB.list,remote.map(cleanRecord).filter(Boolean),complete);
   if(r.changed){HUB.list=r.list;hsave();renderHub()}
   for(const x of r.push)if(!sendT.has(x.id))pushHub(x);

@@ -208,6 +208,22 @@ module, a place on Home or More, tests and Portuguese, the way these are built.
   items still to buy on any list that its lines seem to have bought (every word of the item in one line; receipt
   abbreviations and plurals allowed) are offered to tick off. Meals' ingredients go to the shopping list (`shoppingList`:
   one called Shopping list or Compras, else the first pinned list, else a new one), leaving out those already on it.
+  Google Calendar, both ways (More page; engine `engines/gcal.js`, page side `ui/gcal.js`): each person
+  connects their own Google account; the app makes (or finds again, by `receipt-splitter` in its description) a
+  calendar called Casa there, and keeps it the same as the app's calendar. The shared list joins the two people's.
+  Google's leave comes from a pop-up (`RSSync.calendarToken` in sync.js: a second Firebase sign-in kept in memory,
+  scopes `calendar.app.created` and `calendar.calendarlist.readonly`) and lasts about an hour (kept in
+  `receipt-splitter-gcal-key`); after that, "Sync now" (More, or a bar on the Calendar page when changes wait) asks
+  again. While the key is good it syncs 4 s after a change, every 5 minutes and when the app comes back.
+  Each Google event carries `extendedProperties.private` {rs: hub id, rsk: kind, who}; `receipt-splitter-gcal`
+  keeps the calendar id and, per hub id, what was last synced ({g, s: `sig`, u: Google's updated}). `planSync`
+  decides: events change on either side (newer wins), deleting on either side deletes on the other, an event
+  made in Google comes into the app; chores (on their next due day) and documents (on their end date) show in
+  Google as all-day "Chore: ..." / "Runs out: ..." and are changed in the app only. A repeating event's single
+  changed days stay in Google. Google keeps an event's length and anything the app doesn't know. With Google
+  connected, the app leaves event reminders to Google (on time, app closed or not).
+  Owner setup (once, in Google Cloud for the Firebase project): turn on the Google Calendar API, and on the
+  OAuth consent screen add the two scopes and both Google accounts as test users.
   Navigation: on phones the tabs are a bar at the bottom with icons (Home, Expenses, Split, Notes, More); `#mini` and
   the toast sit above it. On wider screens the same five are the tabs at the top.
 - **New since you last looked:** `unseen(entries,me,since)` (ledger engine) finds the entries the other

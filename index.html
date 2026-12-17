@@ -56,6 +56,8 @@
 <link rel="modulepreload" href="js/ui/chores.js">
 <link rel="modulepreload" href="js/ui/docs.js">
 <link rel="modulepreload" href="js/ui/event.js">
+<link rel="modulepreload" href="js/ui/gcal.js">
+<link rel="modulepreload" href="js/engines/gcal.js">
 <link rel="modulepreload" href="js/ui/hub.js">
 <link rel="modulepreload" href="js/ui/meals.js">
 <link rel="modulepreload" href="js/ui/more.js">
@@ -125,10 +127,16 @@
     <p class="note" id="remS"></p>
     <button type="button" class="ghost" id="remOn" hidden>Turn on reminders</button>
   </section>
+  <section class="card remc" id="gcal" hidden>
+    <h2>Google Calendar</h2>
+    <p class="note" id="gcS" aria-live="polite"></p>
+    <div class="acts"><button type="button" class="btn" id="gcOn">Connect Google Calendar</button><button type="button" class="btn" id="gcNow" hidden>Sync now</button><button type="button" class="ghost" id="gcOff" hidden>Disconnect</button></div>
+  </section>
 </main>
 
 <main id="cal" class="page" hidden>
   <div class="phead"><div><a href="#more" class="back">‹ More</a><h1>Calendar</h1></div><button type="button" class="btn acc" id="calNew">+ Event</button></div>
+  <p class="gcbar" id="gcBar" hidden><span>Changes wait to go to Google Calendar.</span><button type="button" class="ghost" id="gcBarB">Sync now<span class="vh"> with Google Calendar</span></button></p>
   <div class="calwrap">
     <section class="card calm" aria-labelledby="calM">
       <div class="calhead"><button type="button" class="ghost sq" id="calPrev" aria-label="Previous month">‹</button><h2 id="calM"></h2><button type="button" class="ghost sq" id="calNext" aria-label="Next month">›</button><button type="button" class="ghost" id="calToday">Today</button></div>
