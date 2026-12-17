@@ -42,7 +42,7 @@
   <a class="brand" href="#home" aria-label="Receipt splitter: home"><span class="logo" aria-hidden="true">R</span><span>Receipt splitter</span></a>
   <nav class="views" aria-label="Views"><span id="pill" aria-hidden="true"></span>
     <a href="#home" data-v="home">Home</a>
-    <a href="#expenses" data-v="ledger">Expenses <small id="navBal"></small></a>
+    <a href="#expenses" data-v="ledger">Expenses<i class="ndot" id="navNew" hidden></i> <small id="navBal"></small></a>
     <a href="#split" data-v="split">Split receipt</a>
   </nav>
   <button type="button" class="avatar" id="me" aria-haspopup="dialog" aria-label="Account and settings"><span id="meI"></span><i id="meDot" hidden></i></button>
@@ -54,6 +54,7 @@
   <section class="card hbal" aria-live="polite">
     <span class="lbl">Balance</span>
     <b class="val" id="hBalV"></b><span class="sub" id="hBalL"></span>
+    <a href="#expenses" class="hnew" id="hNew" hidden></a>
     <div class="hbr"><button type="button" class="ghost" id="hSettle">Settle up</button><a href="#expenses" class="more">See all expenses ›</a></div>
   </section>
   <div class="hacts">

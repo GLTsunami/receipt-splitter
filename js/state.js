@@ -1,5 +1,6 @@
 // The app's saved state: the open receipt and settings (S), the expense list (LG) and the sync
 // status (SYNC). Each is one object for the whole app, changed in place, never replaced.
+import {unseen} from './engines/ledger.js';
 import {sample} from './engines/receipt.js';
 import {toast} from './ui/feedback.js';
 
@@ -38,3 +39,13 @@ export function stamp(e){if(synced()&&SYNC.me)e.by=SYNC.me}
 export const SYNC={state:'off'};
 export const synced=()=>SYNC.state==='on'&&!!window.RSSync;
 export const push=e=>{if(synced())RSSync.put(e)};
+
+// ----- "new since you last looked" -----
+// When this phone last saw the expenses list. The first time, now: what came before isn't news.
+const SEENK='receipt-splitter-seen';
+const seen={at:0};
+try{seen.at=+localStorage.getItem(SEENK)||0}catch(e){}
+if(!seen.at)markSeen();
+export function markSeen(){seen.at=Date.now();try{localStorage.setItem(SEENK,String(seen.at))}catch(e){}}
+// the other person's news on this phone (none until signed in to a shared list)
+export const news=()=>unseen(LG.entries,synced()&&SYNC.me||'',seen.at);

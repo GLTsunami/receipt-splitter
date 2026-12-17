@@ -1,8 +1,8 @@
 // The Home page: balance, this month by category, the latest expenses.
 import {CAT, catOf, other} from '../engines/ledger.js';
-import {efmt, live, nm, S, SYNC, synced} from '../state.js';
+import {efmt, live, news, nm, S, SYNC, synced} from '../state.js';
 import {openEd} from './editor.js';
-import {balText, clearFilters, F, fRender, openEntry} from './expenses.js';
+import {balText, clearFilters, F, fRender, newMark, openEntry} from './expenses.js';
 import {savedEntry} from './split.js';
 import {$, esc, today} from '../util.js';
 
@@ -15,6 +15,9 @@ export function renderHome(){
   $('#hBalV').textContent=B.settled?'All settled up':efmt(B.abs);$('#hBalV').className='val '+(B.cred||'');
   $('#hBalL').textContent=B.settled?'Nobody owes anything':B.line;
   $('#hSettle').hidden=!!B.settled;
+  // what the other person did since this phone last looked at the expenses
+  const N=news(),na=N.added.length,nc=N.changed.length,hn=$('#hNew');hn.hidden=!(na||nc);
+  if(na||nc)hn.innerHTML=`<i class="ndot" aria-hidden="true"></i>${esc(nm(other(SYNC.me)))} ${na?`added ${na}`:''}${na&&nc?' and ':''}${nc?`changed ${nc}`:''} since you last looked <span aria-hidden="true">›</span>`;
   // a receipt being split and not saved yet: say so on the button that leads to it
   const R=S.receipt,draft=!R.none&&!R.sample&&!savedEntry()&&R.items.length;
   $('#hSplitS').textContent=draft?`Continue ${R.store||'the receipt'}: not saved yet`:'A PDF or a photo, item by item';
@@ -38,7 +41,7 @@ export function renderHome(){
     const o=pay?'':other(e.paidBy),v=pay?e.amount:e.owe[o];
     const t=pay?`${nm(e.from)} paid ${nm(other(e.from))}`:e.desc,sub=pay?`${d} · settle up`:`${d} · ${nm(e.paidBy)} paid ${efmt(e.amount)}`;
     const eff=pay?`<b class="${e.from}">${esc(efmt(v))}</b>`:v>0?`<small>${esc(nm(o))} owes</small><b class="${e.paidBy}">${esc(efmt(v))}</b>`:'<small>not shared</small>';
-    return `<li><button type="button" class="lrow" data-id="${esc(e.id)}"><span class="lt"><b>${pay?'':`<i class="cdot" style="--cc:${CAT[catOf(e)].c}" aria-hidden="true"></i>`}${esc(t)}</b><small>${esc(sub)}</small></span><span class="lv">${eff}</span></button></li>`}).join('')
+    return `<li><button type="button" class="lrow" data-id="${esc(e.id)}"><span class="lt"><b>${pay?'':`<i class="cdot" style="--cc:${CAT[catOf(e)].c}" aria-hidden="true"></i>`}${esc(t)}</b><small>${newMark(N.kind.get(e.id))}${esc(sub)}</small></span><span class="lv">${eff}</span></button></li>`}).join('')
     :'<li class="empty">Nothing yet. Split a receipt or add an expense, and it shows up here.</li>';
 }
 $('#hSettle').onclick=()=>$('#settle').click();

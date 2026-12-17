@@ -44,12 +44,13 @@ Used on phones (mainly Android) and on PC.
 - `js/`: the app as ES modules, no build step (browsers load them as they are). `js/main.js` starts it.
   - `js/engines/`: the logic, with no page or storage access, so it can be tested in Node:
     `receipt.js` (reading receipts), `split.js` (`calc(R,o)`), `ledger.js` (balance, categories, monthly
-    copies, item memory, checking outside data), `splitwise.js` (CSV import), `files.js` (pdf.js,
+    copies, item memory, checking outside data), `splitwise.js` (CSV import), `export.js` (backup file and spreadsheet), `files.js` (pdf.js,
     Tesseract, the receipt picture; browser only), `pics.js` (the IndexedDB picture store).
   - `js/state.js`: `S`, `LG`, `SYNC` and saving. Each is one object, changed in place and never
     replaced (an imported binding can't be reassigned).
   - `js/ui/`: one module per page or window (`split`, `expenses`, `home`, `editor`, `account`, `welcome`,
     `backup`, `splitwise`, `router`, `theme-picker`, `pictures`, `feedback`).
+  - `js/ui/later.js`: the windows that load on first use (see Start-up speed below).
   - `js/util.js`: small helpers (`$`, `esc`, `r2`, `norm`, `calm`, dates).
   - Engines get what they work on as arguments (`balance(live())`, `applyMemory(R,live())`,
     `dueCopies(entries,today)`, `ocr(blobs,say)`), so keep page and state access in `js/ui/`.
@@ -106,6 +107,18 @@ Used on phones (mainly Android) and on PC.
   On the Split page, "Add picture" adds one to a typed-in receipt or one read before pictures existed.
   A picture that finishes after the expense was saved is linked to it when ready.
 - **Splitwise import:** reads Splitwise's CSV export; debts paid back come in as payments.
+- **New since you last looked:** `unseen(entries,me,since)` (ledger engine) finds the entries the other
+  person added or changed (by `by`, the last one to save it) after `seen.at` (localStorage
+  `receipt-splitter-seen`, started at the first run so older history isn't news). Home shows a line,
+  the Expenses tab a dot, and each such entry a "New" or "Changed" mark. Leaving the Expenses page, or
+  putting the app away while on it, counts as having looked (`markSeen`). Only with a shared list.
+- **Shortcuts:** the manifest's `shortcuts` (long press on the app icon): Split a receipt (`#split`), Add
+  an expense (`#add`, which the router turns into the form over Home) and See expenses. Their icons are
+  in `icons/`. A shortcut can't open the camera: a browser needs a tap first.
+- **Start-up speed:** `index.html` preloads (`modulepreload`) every module `js/main.js` imports, and
+  windows opened now and then (tour and names, Splitwise import, theme, backup) load when first opened
+  through `js/ui/later.js`. `tests/files.test.js` fails if the preload list or `FILES` in `sw.js` misses
+  a file, so update both when adding a module.
 - **Windows:** forms and the receipt picture are `<dialog>`s opened with `showModal()`, so they stack
   above each other and the page behind can't scroll (`html:has(dialog[open])`). A toast sits under
   an open dialog and can't be seen: show messages inside the dialog instead.

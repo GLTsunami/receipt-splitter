@@ -42,5 +42,46 @@
         }
       ]
     }
-  }
+  },
+  "shortcuts": [
+    {
+      "name": "Split a receipt",
+      "short_name": "Split",
+      "url": "./#split",
+      "icons": [
+        {
+          "src": "icons/split.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any maskable"
+        }
+      ]
+    },
+    {
+      "name": "Add an expense",
+      "short_name": "Add",
+      "url": "./#add",
+      "icons": [
+        {
+          "src": "icons/add.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any maskable"
+        }
+      ]
+    },
+    {
+      "name": "See expenses",
+      "short_name": "Expenses",
+      "url": "./#expenses",
+      "icons": [
+        {
+          "src": "icons/list.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any maskable"
+        }
+      ]
+    }
+  ]
 }

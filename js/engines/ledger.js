@@ -109,3 +109,15 @@ export function mergeEntries(list,incoming){
     else if(x.updated>(cur.updated||0)){for(const k of Object.keys(cur))delete cur[k];Object.assign(cur,x);res.changed.push(cur);res.upd++}}
   return res;
 }
+// What the other person did since `since` (a time in ms), for "new since you last looked": entries
+// they added, and ones they changed. me is who this phone is ('a' or 'b'); without it there is no
+// other phone. Monthly copies the app made carry no `by`, so they are nobody's news.
+export function unseen(entries,me,since){
+  const res={added:[],changed:[],kind:new Map()};
+  if(!me)return res;
+  for(const e of entries){
+    if(e.deleted||!e.by||e.by===me||!(e.updated>since))continue;
+    const k=(e.created||0)>since?'added':'changed';res[k].push(e);res.kind.set(e.id,k);
+  }
+  return res;
+}

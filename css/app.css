@@ -597,3 +597,11 @@ dialog.sheet,#zoom{overscroll-behavior:contain}
 .wire i+i{animation-delay:1.1s;animation-direction:reverse}
 @keyframes hop{from{left:0}to{left:calc(100% - 10px)}}
 @media(prefers-reduced-motion:reduce){.scan,.wire i{animation:none}.dots button::after{transition:none}}
+/* "new since you last looked": a dot on the Expenses tab, a line on Home, a mark on each entry */
+.ndot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:5px;vertical-align:.3em}
+.ndot[hidden]{display:none}
+.hnew{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:var(--r,8px);background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--ink);text-decoration:none;font-size:14.5px;font-weight:600}
+.hnew .ndot{margin:0;vertical-align:0;flex:none}
+.hnew span{margin-left:auto;color:var(--acc)}
+.newm{display:inline-block;font-size:11px;font-weight:700;line-height:1.5;padding:0 6px;border-radius:99px;background:var(--acc);color:var(--on-acc,#fff);vertical-align:.1em}
+.views a[aria-current] .ndot{display:none}

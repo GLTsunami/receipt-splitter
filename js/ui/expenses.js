@@ -1,6 +1,6 @@
 // The Expenses page: search, filters, months, and making the monthly copies.
 import {balance, CAT, catOf, CATS, dueCopies, METHOD, other, picOf} from '../engines/ledger.js';
-import {efmt, fnum, LG, live, lsave, nm, push, SYNC, synced} from '../state.js';
+import {efmt, fnum, LG, live, lsave, news, nm, push, SYNC, synced} from '../state.js';
 import {openEd} from './editor.js';
 import {toast} from './feedback.js';
 import {renderHome} from './home.js';
@@ -23,6 +23,8 @@ export function runRepeats(){
 // Search ignores case and accents ("agua" finds "Água"), looks in receipt items too, and finds amounts
 // written either way (17.40 or 17,40). Every word typed has to match.
 export const F={q:'',per:'',who:'',type:'',cat:''};let QT=[];
+// the other person's entries since this phone last looked: id -> 'added' or 'changed'
+let NEWS=new Map();
 const money=n=>{const s=(+n||0).toFixed(2);return s+' '+s.replace('.',',')};
 function hay(e){
   if(e._h&&e._hk===e.updated+nm('a')+nm('b'))return e._h;
@@ -73,6 +75,8 @@ addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!$('#ledg
 const topH=()=>document.documentElement.style.setProperty('--toph',$('.top').offsetHeight+'px');
 addEventListener('resize',topH);topH();
 
+// "New" or "Changed" in front of an entry the other person added or changed since this phone last looked
+export const newMark=k=>k?`<span class="newm">${k==='added'?'New':'Changed'}</span> `:'';
 function entHTML(e){
   const d=new Date(e.date+'T12:00'),day=String(d.getDate()).padStart(2,'0'),mon=d.toLocaleDateString(undefined,{month:'short'});
   let t,sub,eff;
@@ -81,10 +85,10 @@ function entHTML(e){
     eff=v>0?`<span class="ef ${e.paidBy}"><small>${esc(nm(o))} owes</small><b>${esc(efmt(v))}</b></span>`:'<span class="ef"><small>not shared</small></span>'}
   const items=e.type==='expense'&&e.items&&e.items.length,open=items&&openRc.has(e.id),lone=!items&&e.type==='expense'&&e.pic;
   // found by a receipt item rather than its name: say which
-  let subH=esc(sub);
+  let subH=esc(sub);const k=NEWS.get(e.id);
   if(QT.length&&items){const nt=norm(t+' '+sub);if(!QT.every(k=>nt.includes(k))){const hit=e.items.filter(i=>QT.some(k=>norm(i.label).includes(k))).map(i=>i.label);
     if(hit.length)subH=`${hit.length===1?'Item':'Items'}: ${hit.slice(0,2).map(hl).join(', ')}${hit.length>2?` and ${hit.length-2} more`:''}`}}
-  return `<li><button type="button" class="ent${e.type==='payment'?' pay':''}" data-id="${esc(e.id)}"><span class="dt"><b>${day}</b>${esc(mon)}</span><span class="ds"><b>${e.type==='payment'?'':`<i class="cdot" style="--cc:${CAT[catOf(e)].c}" aria-hidden="true"></i>`}${hl(t)}</b><small>${subH}</small></span>${eff}</button>${items?`
+  return `<li><button type="button" class="ent${e.type==='payment'?' pay':''}" data-id="${esc(e.id)}"><span class="dt"><b>${day}</b>${esc(mon)}</span><span class="ds"><b>${e.type==='payment'?'':`<i class="cdot" style="--cc:${CAT[catOf(e)].c}" aria-hidden="true"></i>`}${hl(t)}</b><small>${newMark(k)}${subH}</small></span>${eff}</button>${items?`
     <button type="button" class="rtog" data-t="${esc(e.id)}" aria-expanded="${!!open}" aria-controls="rc-${esc(e.id)}"><span class="chev" aria-hidden="true">›</span>${open?'Hide':'Show'} the ${items} item${items===1?'':'s'}${picOf(e)?' and receipt':''}</button>
     <div class="rcp${open?' open':''}" id="rc-${esc(e.id)}"><div>${open?rcpHTML(e):''}</div></div>`:''}${lone?`
     <button type="button" class="rtog rpic2" data-pic="${esc(e.pic)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>See the receipt</button>`:''}</li>`;
@@ -106,7 +110,8 @@ function rcpHTML(e){
 }
 export function balText(){const b=balance(live()),abs=Math.abs(b),cred=b>0?'a':'b';return abs<.005?{settled:true,abs:0,line:'All settled up'}:{abs,cred,line:`${nm(other(cred))} owes ${nm(cred)}`}}
 export function renderLedger(){
-  const B=balText(),L=live();
+  const B=balText(),L=live(),N=news();NEWS=N.kind;
+  const nn=$('#navNew');nn.hidden=!NEWS.size;nn.title=NEWS.size?`${NEWS.size} new from ${nm(other(SYNC.me))}`:'';
   $('#balL').textContent=B.line;
   $('#balV').textContent=efmt(B.abs);$('#balV').className='val '+(B.cred||'');
   const ex=L.filter(e=>e.type==='expense');

@@ -16,9 +16,9 @@ function startGraph(){
   return seen;
 }
 
-test('every css and js file is in the offline copy (sw.js FILES)', ()=>{
-  const files=new Set([...read('sw.js').matchAll(/'([^']+\.(?:js|css))'/g)].map(m=>m[1]));
-  for(const f of [...walk('js'),...walk('css')])assert.ok(files.has(f),`${f} is missing from FILES in sw.js`);
+test('every css, js and icon file is in the offline copy (sw.js FILES)', ()=>{
+  const files=new Set([...read('sw.js').matchAll(/'([^']+\.(?:js|css|png))'/g)].map(m=>m[1]));
+  for(const f of [...walk('js'),...walk('css'),...walk('icons')])assert.ok(files.has(f),`${f} is missing from FILES in sw.js`);
 });
 
 test('index.html preloads exactly the modules needed at start', ()=>{

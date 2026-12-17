@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {parseReceipt, sample, fixDigits} from '../js/engines/receipt.js';
 import {calc} from '../js/engines/split.js';
-import {balance, guessCat, catOf, dueCopies, applyMemory, cleanEntry, cleanRc, rcOfEntry, picOf, mergeEntries} from '../js/engines/ledger.js';
+import {balance, guessCat, catOf, dueCopies, applyMemory, cleanEntry, cleanRc, rcOfEntry, picOf, mergeEntries, unseen} from '../js/engines/ledger.js';
 import {parseSplitwise, swEntries} from '../js/engines/splitwise.js';
 import {backupOf, csvOf} from '../js/engines/export.js';
 import {norm, pnum, r2} from '../js/util.js';
@@ -110,6 +110,16 @@ test('spreadsheet: live entries oldest first, formulas made harmless', ()=>{
   assert.match(rows[1],/^"2026-10-01","Expense","Pão"/);
   assert.match(rows[2],/"'=SUM\(A1\)"/);
   assert.equal(JSON.parse(backupOf([exp('1')],{a:'Ana',b:'Rui'})).entries.length,1);
+});
+
+test('new since you last looked: what the other person added or changed', ()=>{
+  const L=[exp('old',{by:'b',created:1,updated:2}),exp('add',{by:'b',created:20,updated:20}),exp('chg',{by:'b',created:1,updated:20}),
+    exp('mine',{by:'a',created:20,updated:20}),exp('gone',{by:'b',created:20,updated:20,deleted:true}),exp('copy',{created:20,updated:20})];
+  const u=unseen(L,'a',10);
+  assert.deepEqual(u.added.map(e=>e.id),['add']);
+  assert.deepEqual(u.changed.map(e=>e.id),['chg']);
+  assert.equal(u.kind.get('add'),'added');
+  assert.equal(unseen(L,'',10).kind.size,0);     // not shared: no other phone
 });
 
 test('helpers', ()=>{
