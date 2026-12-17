@@ -1,7 +1,7 @@
 // Unit tests for the engines (no browser needed): npm test
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseReceipt, sample, fixDigits} from '../js/engines/receipt.js';
+import {parseReceipt, sample, fixDigits, reconciles, bestReading, tidyLine} from '../js/engines/receipt.js';
 import {calc} from '../js/engines/split.js';
 import {balance, guessCat, catOf, dueCopies, applyMemory, cleanEntry, cleanRc, rcOfEntry, picOf, mergeEntries, unseen} from '../js/engines/ledger.js';
 import {parseSplitwise, swEntries} from '../js/engines/splitwise.js';
@@ -163,6 +163,66 @@ test('names on one line, quantity, price and VAT rate on the next', ()=>{
 test('a last line that equals the items is only a total when it says so or the payment agrees', ()=>{
   const R=parseReceipt('LOJA\nPao 1,00\nLeite 2,00\nQueijo 3,00\nSUBTOTAL 6,00\nTOTAL 6,00');
   assert.deepEqual(R.items.map(i=>i.price),[1,2,3]);
+});
+
+// Continente receipts of a few years ago (made-up store): VAT rate and product code before each item,
+// savings under it, negative ones taken off at the till, positive "Desconto Cartao" ones that went onto
+// the loyalty card; as a photo read them (2,79 read 2,73)
+const CNT_OLD=`MH Exemplo
+Rua do Exemplo
+Fatura Simplificada Nro: TV AHW01
+Mercearia:
+23% 4781151 CEREAIS CHOCAPI 2,73
+super preco cereais -1,40
+DPH:
+23% 4872269 DET.FAIRY 650ML 2,99
+SUPER PRECO MANUAL FAIRY -1,50
+Lazer:
+23% 4630693 BIC ACO DS PROM 199,99
+Desconto Cartao 50,00
+SP BIC TEAM -100,00
+23% 3717052 CAPACETE MENINA 9,99
+Desconto Cartao 4,99
+Parcerias Mkt Pa:
+6% 5005153 REVISTA CONTINE 1,00
+Desconto Cartao 0,50
+TOTAL 113,86
+Cartao Cliente 0,50
+9813887410104 V. Fornecedor 1,00
+Cartao Credito 112,36
+Troco 0,00`;
+
+test('older Continente receipts: VAT mark and code before items, savings at the till and on the card', ()=>{
+  const R=parseReceipt(CNT_OLD);
+  assert.deepEqual(R.items.map(i=>[i.label,i.price,i.discount]),[['Cereais Chocapi',2.73,1.4],['Det.Fairy 650ml',2.99,1.5],['Bic Aco Ds Prom',199.99,150],['Capacete Menina',9.99,4.99],['Revista Contine',1,.5]]);
+  assert.equal(R.total,113.86);
+  assert.ok(reconciles(R)===false);           // 2,73 is off by 6 cents
+  fixDigits(R);                               // 2,73→2,79 or 1,00→1,06 both explain it: neither is guessed, both are flagged
+  assert.equal(R.items[0].price,2.73);assert.ok(R.items[0].suspect&&R.items[4].suspect);
+  const R2=parseReceipt(CNT_OLD.replace('CHOCAPI 2,73','CHOCAPI 2,79'));
+  assert.ok(reconciles(R2));                  // the card savings don't come off the total; the till ones do
+});
+
+test('"Acumula Cartao" under an item is a saving on the card; quantities on the line below', ()=>{
+  const R=parseReceipt('Fatura Simplificada\nLazer:\n23% 4098899 COBRAS E ESCADA\n3 x 9,99 29,97\nDesconto Cartao 29,98\n(C) PARKA LT PINK 22,99\nAcumula Cartao 11,50\nTOTAL 52,96');
+  assert.deepEqual(R.items.map(i=>[i.label,i.price,i.qty]),[['Cobras E Escada',29.97,3],['Parka Lt Pink',22.99,1]]);
+  assert.equal(R.items[1].discount,11.5);
+  assert.equal(R.items[0].discount,0);        // a "saving" bigger than the item is a misreading, left out
+  assert.ok(reconciles(R));
+});
+
+test('marks a photo leaves at the ends of lines', ()=>{
+  assert.equal(tidyLine('| 8,478 8,98 6% 4,29 9'),'8,478 8,98 6% 4,29');
+  assert.equal(tidyLine('Total 13,08 EUR : Á'),'Total 13,08 EUR');
+  assert.equal(tidyLine('PAO 1,29 A'),'PAO 1,29 A');
+  assert.equal(tidyLine("Bife de Frango '"),'Bife de Frango');assert.equal(tidyLine('Carne Porco Merces -'),'Carne Porco Merces');
+  assert.equal(tidyLine('Hamburguer - Preparado de Carne'),'Hamburguer - Preparado de Carne');
+  assert.equal(tidyLine('6% 0,74 12,34 13,08'),'6% 0,74 12,34 13,08');
+});
+
+test('a reading that adds up wins over one that reads more items', ()=>{
+  const good='LOJA\nPAO 1,20\nLEITE 0,99\nTOTAL 2,19',bad='LOJA\nPAO 1,20\nLEITE 0,99\nQUEIJO 3,50\nTOTAL 2,19';
+  assert.deepEqual(bestReading([bad,good]).items.map(i=>i.price),[1.2,.99]);
 });
 
 test('helpers', ()=>{

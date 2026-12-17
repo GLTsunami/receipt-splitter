@@ -1,5 +1,6 @@
 // File engine: PDF text and page images (pdf.js), photo text (Tesseract) and the small receipt
 // picture. Libraries load from vendor/ the first time they are needed.
+import {flattenLight, maskOutside, paperBox, sauvola, skewAngle} from './image.js';
 import {PIC_MAX} from './pics.js';
 
 const V=p=>new URL('vendor/'+p,location.href).href;
@@ -33,38 +34,76 @@ export async function readPdf(f,onPage){
   }
   return {text:text.trim(),imgs};
 }
-// grayscale + contrast stretch, and scale so receipt text is a size the recogniser likes
-async function prep(blob){
+// ----- a photo made ready for text recognition (the pixel work is in engines/image.js) -----
+const drawn=(src,w,h,box)=>{const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d',{willReadFrequently:true});
+  c.fillStyle='#fff';c.fillRect(0,0,w,h);if(box)c.drawImage(src,box[0],box[1],box[2],box[3],0,0,w,h);else c.drawImage(src,0,0,w,h);return cv};
+const greyOf=cv=>{const d=cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,cv.width,cv.height).data,g=new Float32Array(cv.width*cv.height);
+  for(let i=0,j=0;i<d.length;i+=4,j++)g[j]=d[i]*.299+d[i+1]*.587+d[i+2]*.114;return g};
+// o: k (how much ink black-and-white keeps, see sauvola), w (how wide the paper is made, in pixels), and
+// mask, flat, desk: false to leave out blanking the table, evening out light, straightening
+async function prepare(blob,o={}){
   const bm=await createImageBitmap(blob);
-  let k=Math.min(2.5,Math.max(1,1600/bm.width));k=Math.min(k,8000/Math.max(bm.width,bm.height));
-  const w=Math.round(bm.width*k),h=Math.round(bm.height*k);
-  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
-  const cx=cv.getContext('2d',{willReadFrequently:true});cx.fillStyle='#fff';cx.fillRect(0,0,w,h);cx.drawImage(bm,0,0,w,h);
-  const im=cx.getImageData(0,0,w,h),d=im.data,hist=new Uint32Array(256);
-  for(let i=0;i<d.length;i+=4){const g=(d[i]*.299+d[i+1]*.587+d[i+2]*.114)|0;d[i]=g;hist[g]++}
-  let lo=0,hi=255,n=0,cut=w*h*.01;while(lo<255&&(n+=hist[lo])<cut)lo++;n=0;while(hi>0&&(n+=hist[hi])<cut)hi--;
-  const sc=255/Math.max(1,hi-lo);
-  for(let i=0;i<d.length;i+=4){const g=Math.max(0,Math.min(255,(d[i]-lo)*sc));d[i]=d[i+1]=d[i+2]=g}
-  cx.putImageData(im,0,0);
-  return canvasBlob(cv,.92);
+  // the paper, found on a small copy; then cut out at a size the recogniser reads best
+  const sw=300,sh=Math.max(1,Math.round(bm.height*sw/bm.width)),box=paperBox(greyOf(drawn(bm,sw,sh)),sw,sh),q=bm.width/sw;
+  const [bx,by,bw,bh]=box?box.map(v=>v*q):[0,0,bm.width,bm.height];
+  let k=Math.min(3,(o.w||1600)/bw),W=Math.round(bw*k),H=Math.round(bh*k);
+  if(W*H>8e6){const f=Math.sqrt(8e6/(W*H));W=Math.round(W*f);H=Math.round(H*f)}      // a phone's memory
+  let cv=drawn(bm,W,H,[bx,by,bw,bh]);bm.close&&bm.close();
+  // the tilt, measured on a small black-and-white copy; the photo itself is turned while still grey
+  // (turning a black-and-white page blurs its letters)
+  if(o.desk!==false){const sw2=Math.min(800,W),sh2=Math.round(H*sw2/W),s2=drawn(cv,sw2,sh2),g2=greyOf(s2);
+    maskOutside(g2,sw2,sh2);flattenLight(g2,sw2,sh2);sauvola(g2,sw2,sh2,o.k??.2);const a=skewAngle(g2,sw2,sh2);
+    if(Math.abs(a)>=.003){const t=document.createElement('canvas');t.width=W;t.height=H;const tc=t.getContext('2d',{willReadFrequently:true});
+      tc.fillStyle='#fff';tc.fillRect(0,0,W,H);tc.translate(W/2,H/2);tc.rotate(a);tc.drawImage(cv,-W/2,-H/2);cv=t}}
+  const g=greyOf(cv);
+  const table=o.mask===false?null:maskOutside(g,W,H);if(o.flat!==false)flattenLight(g,W,H);sauvola(g,W,H,o.k??.2);
+  if(table)for(let i=0;i<g.length;i++)if(table[i])g[i]=255;
+  const c=cv.getContext('2d'),im=c.createImageData(W,H),d=im.data;
+  for(let j=0,i=0;j<g.length;j++,i+=4){d[i]=d[i+1]=d[i+2]=g[j];d[i+3]=255}c.putImageData(im,0,0);
+  return cv;
 }
+// the ways a photo is read, in order: the second only when the first reading doesn't add up (see
+// bestReading in engines/receipt.js), and so on; chosen on a test set of Portuguese receipts
+export const READS=[{k:.1,psm:6},{k:.2,psm:6},{k:.2,psm:4}];
 let ocrW=null,ocrN=1,ocrK=1,ocrSay=()=>{};
 // say(title, detail, progress, vars) tells how it's going: English texts with {name}s filled in from vars,
-// which the page translates
-export async function ocr(blobs,say=()=>{}){
+// which the page translates. o: how to prepare the photos (see prepare) and psm, Tesseract's way of
+// finding the lines (6, one block of text, suits a receipt best; 4 is the other to try).
+export async function ocr(blobs,say=()=>{},o={}){
   if(!ocrW){
     say('Getting text recognition ready…','First time only on this device');
     await addScript(V('tesseract.min.js'));
     ocrW=await Tesseract.createWorker('por',1,{workerPath:V('worker.min.js'),corePath:V('tesseract-core-simd-lstm.wasm.js'),langPath:new URL('vendor',location.href).href,gzip:true,workerBlobURL:false,
       logger:m=>{if(m.status==='recognizing text')ocrSay('Reading the text…',ocrN>1?'{p}% of photo {k} of {n}':'{p}%',m.progress,{p:Math.round(m.progress*100),k:ocrK,n:ocrN})}});
-    await ocrW.setParameters({tessedit_pageseg_mode:'4',preserve_interword_spaces:'0'});
   }
+  await ocrW.setParameters({tessedit_pageseg_mode:String(o.psm||6),preserve_interword_spaces:'0'});
   ocrSay=say;let text='';
   ocrN=blobs.length;ocrK=0;
-  for(const b of blobs){ocrK++;say('Reading the text…',ocrN>1?'Sharpening the image (photo {k} of {n})':'Sharpening the image',undefined,{k:ocrK,n:ocrN});const {data}=await ocrW.recognize(await prep(b));text+=data.text+'\n'}
+  for(const b of blobs){ocrK++;say('Reading the text…',ocrN>1?'Sharpening the image (photo {k} of {n})':'Sharpening the image',undefined,{k:ocrK,n:ocrN});const {data}=await ocrW.recognize(await prepare(b,o));text+=data.text+'\n'}
   return text;
 }
 // one tall picture of all the pages or photos, in grey, made smaller until it is under PIC_MAX
+// The AT's QR code on a receipt photo or PDF page: its text, or '' when there isn't one. The phone's own
+// barcode reader when it has one (Android's Chrome does), else jsQR (vendor/, loaded when first needed).
+// The code is small on a long receipt, so the whole picture is tried and then its lower parts, larger.
+let qrDet;
+export async function readQR(blobs){
+  if(qrDet===undefined)try{qrDet=('BarcodeDetector' in window)&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code')?new BarcodeDetector({formats:['qr_code']}):null}catch(e){qrDet=null}
+  for(const b of blobs){
+    let bm;try{bm=await createImageBitmap(b)}catch(e){continue}
+    const parts=[[0,0,1,1],[0,.45,1,.55],[0,.6,1,.4],[0,.3,1,.4]];
+    for(const [x,y,w,h] of parts){
+      const sw=bm.width*w,sh=bm.height*h,k=Math.min(2,1400/Math.max(sw,1)),cv=document.createElement('canvas');
+      cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);const c=cv.getContext('2d',{willReadFrequently:true});
+      c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.drawImage(bm,bm.width*x,bm.height*y,sw,sh,0,0,cv.width,cv.height);
+      if(qrDet){try{const r=await qrDet.detect(cv);const t=r.find(z=>/^A:\d{9}\*/.test(z.rawValue));if(t)return t.rawValue}catch(e){qrDet=null}}
+      if(!qrDet){try{await addScript(V('jsQR.min.js'))}catch(e){return ''}
+        const im=c.getImageData(0,0,cv.width,cv.height),r=window.jsQR(im.data,cv.width,cv.height,{inversionAttempts:'dontInvert'});
+        if(r&&/^A:\d{9}\*/.test(r.data))return r.data}
+    }
+  }
+  return '';
+}
 export async function makePic(blobs){
   const bms=[];for(const b of blobs.slice(0,6)){try{bms.push(await createImageBitmap(b))}catch(e){}}
   if(!bms.length)return null;

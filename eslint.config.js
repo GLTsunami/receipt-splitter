@@ -16,5 +16,7 @@ export default [
     globals:{...globals.browser,Tesseract:'readonly',pdfjsLib:'readonly',RSSync:'readonly'}},rules},
   {files:['js/theme.js'],languageOptions:{sourceType:'script'}},
   {files:['sw.js'],languageOptions:{ecmaVersion:2024,sourceType:'script',globals:globals.serviceworker},rules},
+  {files:['tools/**/*.cjs'],languageOptions:{ecmaVersion:2024,sourceType:'commonjs',globals:{...globals.node,...globals.browser,Tesseract:'readonly'}},rules},
+  {files:['tools/**/*.mjs'],languageOptions:{ecmaVersion:2024,sourceType:'module',globals:globals.node},rules},
   {files:['tests/**/*.js','eslint.config.js'],languageOptions:{ecmaVersion:2024,sourceType:'module',globals:globals.node},rules},
 ];

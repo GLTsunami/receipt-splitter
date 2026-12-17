@@ -76,7 +76,7 @@ came first; shared notes and lists (a shopping list) next. More tools will follo
 - `sw.js`: service worker, cache-first, `VERSION` and `FILES` (every file in `css/` and `js/` is listed).
 - `sync.js`: Firebase side (ES module, `window.RSSync`); talks to the app through `window.RSApp`
   (defined in `js/ui/account.js`). It loads after `js/main.js`.
-- `package.json`, `eslint.config.js`, `tests/`: developer tools only; the app needs no npm packages.
+- `package.json`, `eslint.config.js`, `tests/`, `tools/`: developer tools only; the app needs no npm packages.
 - `firebase-config.js`: Firebase project settings (null config = sync off).
 - `firestore.rules`: access rules (see above).
 - `manifest.webmanifest`, icons; `vendor/`: pdf.js, Tesseract and its Portuguese data, Firebase.
@@ -92,7 +92,25 @@ came first; shared notes and lists (a shopping list) next. More tools will follo
   receipts), `parseOnline` (Uber Eats and other delivery or online orders), `parseGeneric` (any other
   receipt or invoice, Portuguese and English). `rscore()` keeps the one whose items add up to the
   receipt's own subtotal or total, with clean item names. When a receipt reads wrong, add a test case
-  for it rather than special-casing one shop. Photos also go through `fixDigits` (misread digits).
+  for it rather than special-casing one shop. `tidyLine` first removes the marks a photo leaves at
+  line ends. Photos also go through `fixDigits`: the receipt's arithmetic settles a misread saving or
+  total (`fixByArithmetic`), and one misread digit (3/8/9, 0/6...) is fixed when exactly one explains
+  the difference, or flagged when several could.
+- **Reading a photo** (`handle` in `ui/split.js`): the AT QR code first (`readQR` in `engines/files.js`:
+  the phone's BarcodeDetector, else `vendor/jsQR.min.js`; `engines/atqr.js` reads it). It gives a
+  certain total and date, and the receipt check says "Total confirmed by the receipt's QR code".
+  Receipts from before 2022 have no code. Then Tesseract reads the photo prepared by `prepare()`:
+  the paper cut out of the table, the tilt measured on a small black-and-white copy and the grey photo
+  turned, the table blanked, light evened out, then black and white judged locally (Sauvola), with the
+  pixel maths in `engines/image.js`. `READS` lists the ways of reading in order; the next is tried only
+  when the items don't add up (`reconciles`), and `bestReading` keeps the reading that adds up (always
+  preferred), else the one that reads best. Savings: one printed negative came off at the till (`till`);
+  a positive "Desconto Cartão" or "Acumula Cartão" went onto the card, so the total is the prices before
+  it. Both count as the item's saving for the split, as before.
+- **Receipt bench** (`tools/receipt-bench/`, see its README): invented Portuguese receipts in ten shop
+  layouts, damaged like scans and phone photos, read with the app's own reader and scored. Use it for
+  any change to reading photos, and keep `tests/ocr-readings.json` (real readings that must stay right)
+  up to date from it. The owner's real photos stay outside the repository.
 - **Ledger entries:** expense `{id,type:'expense',desc,amount,date,paidBy,method,owe:{a,b},val,items?,itemsOwe?,pct?,rc?,pic?,cat?,rep?,src?,by?,created,updated,deleted}`,
   payment `{type:'payment',from,amount,...}`. Deleting sets `deleted` (soft, with undo). `rc` is the
   full receipt so either phone can reopen it exactly as split. `cleanEntry`/`cleanRc` check every

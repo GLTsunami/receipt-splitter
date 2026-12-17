@@ -1,17 +1,25 @@
 // Receipt reader engine: text in (from a PDF or a photo), receipt out. No page or storage access.
+import {applyATQR} from './atqr.js';
 import {norm, pnum, r2, title, uid} from '../util.js';
 
 // ---------- receipt parser (works on PDF text and on OCR text) ----------
 const PRICE=/(-?\d{1,4}[.,]\d{2})\s*€?\s*$/;
 const QTY=/^(\d+(?:[.,]\d+)?)\s*(?:KG|UN|L)?\s*[X×x]\s*(\d+[.,]\d{2,3})(?:\s*(?:EUR|€)?\s*\/\s*\S+)?\s+(-?\d+[.,]\d{2})\s*€?$/i;
-const DISC=/^(POUPAN|DESCONTO|DESC\.|PROMO|OFERTA|REDU[CÇ]|CUP[AÃ]O|VANTAGEM)/i;
-const TAX=/^(?:[(\[{][A-Za-z0-9]{1,2}[)\]}]|NS)\s+/;
+const DISC=/^(POUPAN|DESCONTO|DESC\.|PROMO|OFERTA|REDU[CÇ]|CUP[AÃ]O|VANTAGEM|ACU[MN]UL[AO]|SUPER PRE)/i;     // ACUNULA: a photo's ACUMULA
+// the VAT mark before an item, (A) or 23%, and the product code some print after it ("23% 4781151 CEREAIS")
+const TAX=/^(?:[(\[{][A-Za-z0-9]{1,2}[)\]}]|NS|\d{1,2}\s?%)\s+(?:\d{5,8}\s+)?/;
 function clean(l){return l.replace(/(\d)\s*[,.]\s+(\d{2})(?!\d)/g,'$1,$2').replace(/\s+/g,' ').trim()}
 // Three readers: one tuned to Continente-style till receipts, one to delivery and online orders
 // ("1 Name €9.99" lines, an item subtotal, then fees and discounts), and a general one for any other
 // receipt or invoice. Each reads the text; the one whose items add up to the receipt's own subtotal
 // or total wins (the first in that order when they agree).
+// marks a photo leaves at a line's ends, from the paper's edge or the table under it: "| 8,478 8,98 6%",
+// "4,83 ;", "4,29 9", "3,96 é", "Bife de Frango '". A tax code after an amount (A, (B), 23%) stays.
+export const tidyLine=l=>l.replace(/^[|!¡“”"'*+—–;:,.\\/]+\s*(?=\S)/,'')
+  .replace(/(\d[.,]\d{2}(?:\s*(?:€|EUR|[A-ZÀ-Ý]|\([A-Z0-9]{1,2}\)|\d{1,2}\s*%))?)(?:\s+(?:[^\s\w€%()-]{1,3}|[a-zà-ÿ]|\d))+\s*$/,'$1')
+  .replace(/(\p{L}[\p{L}\d.)]*)(?:\s+[^\s\p{L}\d€%()]{1,3})+\s*$/u,'$1');      // and after a name ("Bife de Frango '")
 export function parseReceipt(text){
+  text=String(text).split('\n').map(tidyLine).join('\n');
   let best=null,bs=-Infinity;
   const all=[];
   for(const f of [parseShop,parseOnline,parseGeneric]){let R;try{R=f(text)}catch(e){continue}all.push(R);const s=rscore(R);if(s>bs){best=R;bs=s}}
@@ -19,6 +27,8 @@ export function parseReceipt(text){
   for(const o of all){if(!best.store&&o.store)best.store=o.store;if(!best.date&&o.date)best.date=o.date}   // what the winner missed
   return best;
 }
+// how good a reading looks: whether the items add up to the receipt's own subtotal or total, how clean
+// their names are, how many there are
 function rscore(R){
   if(!R.items.length)return -1;
   const sum=R.items.reduce((s,i)=>s+i.price,0),net=R.items.reduce((s,i)=>s+i.price-i.discount,0),adj=R.adjustments.filter(a=>a.on).reduce((s,a)=>s+a.amount,0);
@@ -36,12 +46,13 @@ function rscore(R){
 }
 
 // ----- the general reader -----
-// an amount at the end of a line: 1.234,56  1,234.56  12,50 €  €12.50  -3,40  3,40-  $9.99  £4.00, maybe followed by a tax code (A, (B), 23%)
+// an amount at the end of a line: 1.234,56  1,234.56  12,50 €  €12.50  -3,40  3,40-  $9.99  £4.00, maybe followed by a tax code
+// (A, (B), 23%); a photo may add a stray mark to the code ("C€", "À") or read % as X
 const GCUR='(?:€|EUR|\\$|USD|£|GBP)';
-const GAMT=new RegExp(`(?<![\\d.,])((?:[-−–]\\s*)?${GCUR}?\\s*(?:[-−–]\\s*)?\\d{1,3}(?:[ .,\\u00a0\\u202f]\\d{3})*[.,]\\d{2}(?:\\s*${GCUR})?(?:\\s*[-−–])?)(?:\\s+(?:[A-Z]|\\([A-Z0-9]{1,2}\\)|\\d{1,2}(?:[.,]\\d{1,2})?\\s*%))?\\s*$`);
+const GAMT=new RegExp(`(?<![\\d.,])((?:[-−–]\\s*)?${GCUR}?\\s*(?:[-−–]\\s*)?\\d{1,3}(?:[ .,\\u00a0\\u202f]\\d{3})*[.,]\\d{2}(?:\\s*${GCUR})?(?:\\s*[-−–])?)(?:\\s+(?:[A-ZÀ-Ý][€»*'.]{0,2}|\\([A-Z0-9]{1,2}\\)|\\d{1,2}(?:[.,]\\d{1,2})?\\s*[%X]))?\\s*$`);
 function gnum(s){const neg=/[-−–]/.test(s),t=s.replace(/[^\d.,]/g,''),k=Math.max(t.lastIndexOf(','),t.lastIndexOf('.'));
   const v=parseFloat(t.slice(0,k).replace(/[.,]/g,'')+'.'+t.slice(k+1));return isFinite(v)?r2(neg?-v:v):null}
-const G_SUB=/\b(sub\s*-?\s*total|soma|net total|total (?:dos|de) (?:artigos|itens|produtos)|total liquido|total sem iva|total s\/ ?iva|valor liquido)\b/;
+const G_SUB=/\b(s[uv][bs8]\s*-?\s*t[o0]tal|soma|net total|total (?:dos|de) (?:artigos|itens|produtos)|total liquido|total sem iva|total s\/ ?iva|valor liquido)\b/;
 const G_TOT=/\b(total|a pagar|amount due|balance due|to pay|importe|montante)\b/;
 const G_TAX=/\b(iva|vat|tax|taxes|imposto|incidencia|base tributavel|base de incidencia|tva|mwst)\b|^\d{1,2}(?:[.,]\d+)?\s*%/;
 const G_DISC=/\b(desconto|descontos|discount|promo|promocao|promotion|poupanca|poupou|savings?|oferta|cupao|cupom|coupon|voucher|benefit|beneficio|reducao|rebate|vantagem)\b/;
@@ -49,7 +60,8 @@ const G_FEE=/\b(portes|envio|shipping|entrega|delivery|taxa|fee|servico|service|
 const G_PAY=/\b(pago|paid|pagamento|payment|multibanco|cartao|card|visa|mastercard|amex|mb ?way|numerario|cash|dinheiro|troco|change|paypal|recebido|tendered|apple pay|google pay|saldo)\b/;
 const G_JUNK=/\b(nif|nipc|contribuinte|vat no|tel|telef|telefone|phone|fax|e-?mail|www|http|atcud|iban|swift|bic|entidade|referencia|codigo postal|n\.? ?de cliente|cliente n|pontos|points|acumulad)\b/;
 function parseGeneric(text){
-  const L=text.split(/\r?\n/).map(l=>l.replace(/[\s  ]+/g,' ').trim()).filter(Boolean);
+  // a photo may read a space into an amount ("0, 80"): put it back together
+  const L=text.split(/\r?\n/).map(l=>l.replace(/[\s  ]+/g,' ').replace(/(\d)([.,]) (\d{2})(?!\d)/g,'$1$2$3').trim()).filter(Boolean);
   const cur=(text.match(/€|EUR/g)||[]).length>=(text.match(/\$|USD/g)||[]).length?((text.match(/€|EUR/g)||[]).length>=(text.match(/£|GBP/g)||[]).length?'EUR':'GBP'):'USD';
   const R={store:'',date:textDate(L),currency:cur,subtotal:null,total:null,items:[],adjustments:[],raw:text.trim()};
   if(cur==='USD'){const m=text.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/);if(m&&+m[1]<=12&&R.date===`${m[3]}-${m[2]}-${m[1]}`)R.date=`${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`}   // US dates: month first
@@ -198,8 +210,10 @@ function parseShop(text){
   for(;i<L.length;i++){
     const l=L[i],up=l.toUpperCase(),pm=l.match(PRICE);
     // the total ends the receipt, unless it comes before any item (some print it at the top)
-    if(/^TOTAL\b/.test(up)&&!/DESCONTOS|POUPAN/.test(up)){if(pm)R.total=pnum(pm[1]);if(R.items.length)break;continue}
-    if(/^SUB-?\s?TOTAL/.test(up)){if(pm)R.subtotal=pnum(pm[1]);else R.subGuess=true;phase='after';continue}
+    // TOTAL, or a photo's reading of it (TOIAL, T0TAL, TOTA1)
+    if(/^T[O0]T[AI4][LI1]\b|^T[O0][TI1][AI4]L\b/.test(up)&&!/DESCONTOS|POUPAN/.test(up)){if(pm)R.total=pnum(pm[1]);if(R.items.length)break;continue}
+    // SUBTOTAL, or a photo's SUSTOTAL
+    if(/^S[UV][BS8]-?\s?T[O0]T[AI4][LI1]/.test(up)){if(pm)R.subtotal=pnum(pm[1]);else R.subGuess=true;phase='after';continue}
     if(phase==='after'){
       if(pm&&/DESC|SALDO|CART|VALE|CUP|UTILIZ/.test(up))R.adjustments.push({label:title(l.replace(PRICE,'').trim()),amount:Math.abs(pnum(pm[1])),kind:/CART|SALDO|VALE|UTILIZ/.test(up)?'payment':'discount',on:!/CART|SALDO|VALE|UTILIZ/.test(up)});
       continue;
@@ -211,9 +225,13 @@ function parseShop(text){
       else if(last){last.qty=qty;last.price=price}
       continue;
     }
-    if(DISC.test(l)){if(pm&&last)last.discount=r2(last.discount+Math.abs(pnum(pm[1])));continue}
+    // a saving on the item above: a saving's name, or any line with a negative amount ("SP BIC TEAM -100,00").
+    // A negative one came off at the till (till); others, like "Desconto Cartão 50,00", went onto the
+    // loyalty card. Both count as the item's saving; till is what the total is checked against.
+    if(pm&&last&&(DISC.test(l)||/^-/.test(pm[1]))){const v=Math.abs(pnum(pm[1]));if(v<=last.price+.005||/^-/.test(pm[1])){last.discount=r2(last.discount+v);if(/^-/.test(pm[1]))last.till=r2((last.till||0)+v)}continue}
+    if(DISC.test(l))continue;
     if(pm){
-      const name=l.replace(PRICE,'').replace(TAX,'').trim();
+      const name=l.replace(PRICE,'').replace(TAX,'').replace(/^[—–-]+\s*/,'').trim();
       if(!name||/^(IVA|NIF|NRO|TEL|ATCUD)\b/i.test(name)){continue}
       last={id:uid(),name,label:title(name),qty:1,price:pnum(pm[1]),discount:0,who:'s'};R.items.push(last);pending=null;continue;
     }
@@ -225,21 +243,45 @@ function parseShop(text){
   return R;
 }
 
-// Photos: if the items miss the subtotal by what one misread digit explains (0/9, 3/8, 1/7…), fix that price and flag it.
-const LOOKALIKE={0:'986',9:'08',8:'0369',3:'8',6:'580',5:'63',1:'74',7:'1',4:'1'};
-export function fixDigits(R){
+// What the receipt's own arithmetic settles, when a photo misread a figure: a saving bigger than its
+// item ("Poupança -8,05" under a 0,18 bread roll) is what the subtotal leaves for it, and a total that
+// isn't the subtotal less what came off after it ("TOTAL A PAGAR 335,43" under "SUBTOTAL 33,43") is.
+// Both are flagged for checking.
+function fixByArithmetic(R){
+  if(!R.items.length||(R.subtotal==null&&R.total==null))return;
+  const gross=R.items.reduce((s,i)=>s+i.price,0),bad=R.items.filter(i=>(i.discount||0)>i.price+.005);
+  const allAfter=r2((R.adjustments||[]).reduce((s,a)=>s+a.amount,0)),net0=R.subtotal!=null?R.subtotal:R.total+allAfter;
+  if(bad.length===1){const it=bad[0],others=R.items.reduce((s,i)=>s+(i===it?0:i.discount||0),0),d=r2(gross-others-net0);
+    if(d>=0&&d<=it.price){it.discFixed=it.discount;it.discount=d;if(it.till!=null)it.till=d;it.suspect=true}}
   if(R.subtotal==null)return;
-  const cents=v=>Math.round(v*100),diff=R.items.reduce((s,i)=>s+cents(i.price),0)-cents(R.subtotal);
-  if(!diff)return;
-  const hits=[];
-  for(const it of R.items){
-    const s=String(cents(it.price));
-    for(let k=0;k<s.length;k++)for(const d of LOOKALIKE[s[k]]||''){
-      const alt=+(s.slice(0,k)+d+s.slice(k+1));if(cents(it.price)-alt===diff)hits.push([it,alt/100]);
+  const net=r2(R.items.reduce((s,i)=>s+i.price-(i.discount||0),0)),after=r2((R.adjustments||[]).reduce((s,a)=>s+a.amount,0));     // all of it, card balance used included
+  if(Math.abs(net-R.subtotal)<.015&&R.total!=null&&Math.abs(R.total-(R.subtotal-after))>.005&&!R.qr){R.totalFixed=R.total;R.total=r2(R.subtotal-after)}
+}
+
+// Photos: if the items miss the subtotal by what one misread digit explains (0/9, 3/8, 1/7…), fix that price and flag it.
+const LOOKALIKE={0:'986',9:'083',8:'0369',3:'89',6:'580',5:'63',1:'74',7:'1',4:'1'};
+export function fixDigits(R){
+  fixByArithmetic(R);
+  // what the item prices should add up to: the subtotal, or else the total (with the extras and the
+  // savings put back; savings that only go onto a loyalty card leave the total as the prices add up)
+  const cents=v=>Math.round(v*100),adj=(R.adjustments||[]).filter(a=>a.on).reduce((s,a)=>s+a.amount,0),disc=R.items.reduce((s,i)=>s+(i.discount||0),0);
+  // savings marked as taken off at the till (till) say exactly what came off; otherwise all of them, or none
+  const till=R.items.some(i=>i.till!=null)?R.items.reduce((s,i)=>s+(i.till||0),0):null;
+  const targets=R.subtotal!=null?[R.subtotal,R.subtotal+disc]:R.total!=null?[...new Set((till!=null?[R.total+adj+till]:[R.total+adj+disc,R.total+adj]).map(cents))].map(c=>c/100):[];
+  const sum=R.items.reduce((s,i)=>s+cents(i.price),0);
+  if(!targets.length||targets.some(t=>sum===cents(t)))return;
+  if(R.subtotal!=null&&cents(R.items.reduce((s,i)=>s+i.price-(i.discount||0),0))===cents(R.subtotal))return;     // adds up after savings
+  for(const t of targets){
+    const diff=sum-cents(t),hits=[];
+    for(const it of R.items){
+      const s=String(cents(it.price));
+      for(let k=0;k<s.length;k++)for(const d of LOOKALIKE[s[k]]||''){
+        const alt=+(s.slice(0,k)+d+s.slice(k+1));if(cents(it.price)-alt===diff)hits.push([it,alt/100]);
+      }
     }
+    if(hits.length===1){const [it,p]=hits[0];it.fixed=it.price;it.price=p;return}
+    if(hits.length)for(const [it] of hits)it.suspect=true;
   }
-  if(hits.length===1){const [it,p]=hits[0];it.fixed=it.price;it.price=p}
-  else for(const [it] of hits)it.suspect=true;
 }
 
 const SAMPLE_TEXT=`CONTINENTE
@@ -276,3 +318,24 @@ TOTAL A PAGAR 40,04`;
 export function sample(){const R=parseReceipt(SAMPLE_TEXT);'sasbsssass'.split('').forEach((w,i)=>R.items[i]&&(R.items[i].who=w));R.sample=true;delete R.raw;return R}
 // "no receipt": what's left after removing one
 export const noReceipt=()=>({store:'',date:'',currency:'EUR',subtotal:null,total:null,items:[],adjustments:[],raw:'',none:true});
+
+// whether the items add up to what the receipt says (its subtotal, or its total with the extras and savings)
+export function reconciles(R){
+  if(!R.items.length)return false;
+  const near=(a,b)=>b!=null&&Math.abs(a-b)<.015,sum=R.items.reduce((s,i)=>s+i.price,0),net=R.items.reduce((s,i)=>s+i.price-(i.discount||0),0);
+  const adj=R.adjustments.filter(a=>a.on).reduce((s,a)=>s+a.amount,0),till=R.items.reduce((s,i)=>s+(i.till||0),0);
+  // savings that went onto the loyalty card don't come off the total; those taken off at the till (till) do
+  return near(sum,R.subtotal)||near(net,R.subtotal)||near(net-adj,R.total)||near(sum-adj,R.total)||(till>0&&near(sum-till-adj,R.total));
+}
+
+// Several readings of one photo (each prepared differently): the receipt from the one that reads best.
+// qr is the AT code's facts, if the photo had it: then its total and date are used, and a reading whose
+// items add up to that total wins.
+export function bestReading(texts,qr,photo=true){
+  let best=null,bs=-Infinity;
+  for(const t of texts){if(!t)continue;
+    const R=applyATQR(parseReceipt(t),qr);
+    if(photo||qr)fixDigits(R);
+    const s=rscore(R)+(reconciles(R)?1000:0);if(s>bs){best=R;bs=s}}     // one that adds up always wins
+  return best;
+}

@@ -1,8 +1,9 @@
 // The Split page: reading a receipt, its items and totals, the list of receipts, saving to expenses.
-import {makePic, ocr, pictureFromFiles, readPdf} from '../engines/files.js';
+import {parseATQR} from '../engines/atqr.js';
+import {makePic, ocr, pictureFromFiles, readPdf, readQR, READS} from '../engines/files.js';
 import {applyMemory, picOf, rcOfEntry} from '../engines/ledger.js';
 import {PICS} from '../engines/pics.js';
-import {fixDigits, noReceipt, parseReceipt} from '../engines/receipt.js';
+import {bestReading, noReceipt, reconciles} from '../engines/receipt.js';
 import {calc} from '../engines/split.js';
 import {LOC, tr} from '../lang.js';
 import {efmt, fmt, fnum, LG, live, lsave, nm, push, S, save, stamp, synced} from '../state.js';
@@ -67,6 +68,7 @@ export function renderTotals(){
   for(const a of R.adjustments)ck.push([a.label+(c.usePaid||a.on?'':tr(' (not split)')),a.amount<0?'+'+fmt(-a.amount):'−'+fmt(a.amount)]);
   if(R.total!=null)ck.push([R.adjustments.some(a=>a.kind==='fee')?tr('Total paid'):tr('Paid at the till'),fmt(R.total)]);
   else ck.push([tr('No total found on the receipt: splitting the items'),fmt(c.total),!!R.raw]);
+  if(R.qr&&R.total!=null&&Math.abs(R.qr.total-R.total)<.005)ck.push([tr('✓ Total confirmed by the receipt\'s QR code'),'']);
   ck.push([c.usePaid?tr('Total to split (what was paid)'):tr('Total to split (cost after savings)'),fmt(c.total)]);
   $('#chk').innerHTML=ck.map(([l,v,w])=>`<li${w?' class="warn"':''}><span>${esc(l)}</span><span>${esc(v)}</span></li>`).join('');
   $('#basis').innerHTML=c.paid==null?'':[['paid',tr('What you paid at the till ({n})',{n:fmt(c.paid)}),tr('Matches the receipt total. Each person pays in proportion to their items.')],['cost',tr('The real cost after savings ({n})',{n:fmt(c.cost)}),tr('Savings that go back onto your loyalty card count as money back, so the split comes out lower than the till total.')]].map(([v,l,s])=>`<label class="opt"><input type="radio" name="basis" value="${v}"${(c.usePaid?'paid':'cost')===v?' checked':''}><span>${esc(l)}<small>${s}</small></span></label>`).join('');
@@ -99,11 +101,19 @@ export async function handle(files){
       if(/^image\//.test(f.type)){imgs.push(f);scans.push(f)}
       else{busy(true,tr('Opening the PDF…'),f.name,undefined,0);const r=await readPdf(f,(n,N)=>busy(true,tr('Reading the PDF…'),N>1?tr('Page {n} of {N}',{n,N}):'',(n-1)/N,1));imgs.push(...r.imgs);if(r.text.replace(/\s/g,'').length>60)text+=r.text+'\n';else scans.push(...r.imgs)}
     }
-    if(scans.length)text+=await ocr(scans,(t,d,p,v)=>busy(true,tr(t,v),d&&tr(d,v),p,1));
+    // the AT's QR code, when the photo or PDF shows it: a certain total and date to check the reading by
+    const qr=parseATQR(await readQR(imgs).catch(()=>''));
+    // Photos are read one way, and only when the items don't add up to the receipt's total, read again
+    // other ways (READS); the reading that adds up, or reads cleanest, is kept.
+    let R;
+    if(scans.length){const texts=[];
+      for(const [n,o] of READS.entries()){
+        if(n)busy(true,tr('Checking the reading…'),tr('The items didn\'t add up: reading the photo again another way'),undefined,1);
+        texts.push(text+await ocr(scans,(t,d,p,v)=>busy(true,tr(n?'Checking the reading…':t,v),d&&tr(d,v),p,1),o));
+        R=bestReading(texts,qr);if(reconciles(R))break}}
+    else R=bestReading([text],qr,false);
     busy(true,tr('Finding the items…'),tr('Prices, discounts and the total'),undefined,2);
     await new Promise(r=>setTimeout(r,60));     // let that step show before the work
-    const R=parseReceipt(text);
-    if(scans.length)fixDigits(R);
     const mem=applyMemory(R,live());
     snap();S.receipt=R;S.draft=null;rcOpen=rcScroll=true;save();busy(false);renderAll();
     // keep a small picture of it alongside (in the background: the items are already on screen)
