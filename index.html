@@ -33,6 +33,7 @@
 <link rel="modulepreload" href="js/lang/pt.js">
 <link rel="modulepreload" href="js/state.js">
 <link rel="modulepreload" href="js/ui/account.js">
+<link rel="modulepreload" href="js/ui/drag.js">
 <link rel="modulepreload" href="js/ui/editor.js">
 <link rel="modulepreload" href="js/ui/expenses.js">
 <link rel="modulepreload" href="js/ui/feedback.js">
@@ -93,6 +94,7 @@
   <section id="nOth"><h2 class="nh" id="nOthH" hidden>Others</h2><div class="ngrid" id="nOthG"></div></section>
   <section class="card nempty" id="nEmpty" hidden><b>Nothing written down yet</b><p class="note">Keep a shopping list here, or anything else you both need to remember. You both see the same notes, and they work without internet.</p><button type="button" class="btn acc" id="nStart">Start a shopping list</button></section>
   <p class="note" id="nNone" hidden>No notes match.</p>
+  <p class="vh" id="nLive" aria-live="polite"></p><span class="vh" id="nMoveHint">Hold to drag it, or press Alt and an arrow key, to move it</span>
 </main>
 <main id="ledger" class="page" hidden>
   <div class="phead"><h1>Shared expenses</h1><div class="acts"><button class="ghost" id="settle" type="button">Settle up</button><button class="btn acc" id="newExp" type="button">+ Add expense</button></div></div>
@@ -280,6 +282,7 @@
     </div>
     <div class="ntcols" id="ntCol" role="radiogroup" aria-label="Colour"></div>
     <p class="note ntfoot" id="ntFoot"></p>
+    <p class="vh" id="ntLive" aria-live="polite"></p><span class="vh" id="ntMoveHint">Drag it, or use the arrow keys, to move it</span>
   </div>
 </dialog>
 <dialog id="ed" class="sheet" aria-labelledby="edH">

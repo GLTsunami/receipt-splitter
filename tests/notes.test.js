@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {newNote, edit, addItem, setItem, removeItem, clearDone, uncheckAll, toList, toText, visibleItems,
-  mergeNote, mergeNotes, sameNote, cleanNote, compact, sortNotes, searchNotes, listCount} from '../js/engines/notes.js';
+  mergeNote, mergeNotes, sameNote, cleanNote, compact, sortNotes, searchNotes, listCount, moveItem, moveNote, between} from '../js/engines/notes.js';
 
 const texts=n=>visibleItems(n).todo.map(i=>i.text);
 
@@ -95,4 +95,35 @@ test('order and search', ()=>{
   const s=newNote('s',1,'a',{title:'Compras',list:true,texts:['Pão','Água']});
   assert.deepEqual(searchNotes([a,s],'agua').map(n=>n.id),['s']);
   assert.deepEqual(searchNotes([a,s],'').length,2);
+});
+
+test('an item dragged to a new place', ()=>{
+  let n=newNote('n',1,'a',{list:true,texts:['a','b','c','d']});
+  const id=t=>visibleItems(n).todo.find(i=>i.text===t).id;
+  n=moveItem(n,id('d'),id('a'),id('b'),2,'a');assert.deepEqual(texts(n),['a','d','b','c']);   // between a and b
+  n=moveItem(n,id('c'),null,id('a'),3,'a');assert.deepEqual(texts(n),['c','a','d','b']);      // to the top
+  n=moveItem(n,id('c'),id('b'),null,4,'a');assert.deepEqual(texts(n),['a','d','b','c']);      // to the end
+  // many moves into the same gap: places are numbered again when there's no room left
+  for(let k=0;k<80;k++){const t=k%2?'d':'b';n=moveItem(n,id(t),id('a'),id(t==='d'?'b':'d'),10+k,'a')}
+  assert.equal(new Set(visibleItems(n).todo.map(i=>i.o)).size,4);
+});
+
+test('a move on one phone and a tick on the other: both kept', ()=>{
+  const base=newNote('n',1,'a',{list:true,texts:['milk','bread','eggs']});
+  const id=t=>visibleItems(base).todo.find(i=>i.text===t).id;
+  const A=moveItem(base,id('eggs'),null,id('milk'),5,'a'),B=setItem(base,id('bread'),{done:true},6,'b');
+  const m=mergeNote(A,B);
+  assert.deepEqual(texts(m),['eggs','milk']);assert.deepEqual(visibleItems(m).done.map(i=>i.text),['bread']);
+});
+
+test('a note dragged to a new place, and into the pinned ones', ()=>{
+  let L=[newNote('a',100,'a',{title:'A'}),newNote('b',200,'a',{title:'B'}),newNote('c',300,'a',{title:'C'}),newNote('p',50,'a',{title:'P',pinned:true})];
+  const order=()=>sortNotes(L).map(n=>n.id).join('');
+  const apply=ch=>{for(const x of ch)L=L.map(y=>y.id===x.id?x:y)};
+  assert.equal(order(),'pcba');                                  // pinned first, newest first
+  apply(moveNote(L,'a','c','b',false,400,'a'));assert.equal(order(),'pcab');
+  apply(moveNote(L,'b','p',null,true,500,'a'));assert.equal(order(),'pbca');assert.ok(L.find(n=>n.id==='b').pinned);
+  // notes from before they could be moved keep their order (by when they last changed)
+  assert.deepEqual(sortNotes([{id:'x',updated:5,pinned:false},{id:'y',updated:9,pinned:false}]).map(n=>n.id),['y','x']);
+  assert.equal(between(1,3),2);assert.equal(between(null,3),2);assert.equal(between(1,null),2);
 });

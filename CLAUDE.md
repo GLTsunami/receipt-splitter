@@ -155,6 +155,14 @@ came first; shared notes and lists (a shopping list) next. More tools will follo
   looked" works for notes too (`notesNews`, `receipt-splitter-seen-notes`). Backups include the notes.
   On phones the Split receipt tab is labelled just "Split" so four tabs fit; with a fifth tool, move the
   tabs to a bottom bar with icons.
+  Order: items and notes are put in order by dragging (`js/ui/drag.js`, pointer events so it works with a
+  finger: the browser's own drag and drop doesn't on Android). Items have a grip (touch starts at once;
+  the text box never starts a drag); a card is held still for 0.35 s first, so a swipe still scrolls and a
+  tap still opens it. A card dropped among the pinned ones is pinned. Keyboard: arrows on a grip, Alt and
+  an arrow on a card; each move is announced. An item's place is `o` (`moveItem`); a note's is `rank`, a
+  synced field (`moveNote`, higher first, new notes go first; notes from before have none and sort by
+  `updated`). Places between neighbours are halfway (`between`), numbered again when no room is left.
+  Not while searching. An existing list opens at its top without the keyboard; a new one is ready to type.
 - **New since you last looked:** `unseen(entries,me,since)` (ledger engine) finds the entries the other
   person added or changed (by `by`, the last one to save it) after `seen.at` (localStorage
   `receipt-splitter-seen`, started at the first run so older history isn't news). Home shows a line,

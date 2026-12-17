@@ -1,8 +1,9 @@
 // The Notes page, the note window and the notes card on Home: shared notes and checklists.
 // All changes go through js/engines/notes.js; this module draws them, saves and sends them.
-import {addItem, cleanNote, clearDone, COLORS, compact, edit, listCount, mergeNotes, newNote, removeItem, searchNotes, setItem, sortNotes, toList, toText, uncheckAll, visibleItems} from '../engines/notes.js';
+import {addItem, cleanNote, clearDone, COLORS, compact, edit, listCount, mergeNotes, moveItem, moveNote, newNote, removeItem, searchNotes, setItem, sortNotes, toList, toText, uncheckAll, visibleItems} from '../engines/notes.js';
 import {LOC, tr} from '../lang.js';
 import {nm, NOTES, notesNews, nsave, pushNote, SYNC, synced} from '../state.js';
+import {dragging, say, sortable} from './drag.js';
 import {newMark} from './expenses.js';
 import {toast} from './feedback.js';
 import {$, esc, uid} from '../util.js';
@@ -30,8 +31,9 @@ function notePreview(n){
   const lines=n.body.split('\n').filter(s=>s.trim()).slice(0,8);
   return lines.length?`<p class="nprev">${lines.map(esc).join('<br>')}</p>`:`<small>${tr('Empty note')}</small>`;
 }
-const cardHTML=n=>`<button type="button" class="ncard${n.color?' nc-'+n.color:''}" data-id="${esc(n.id)}">${n.title?`<b>${esc(n.title)}</b>`:''}${notePreview(n)}${NNEWS.has(n.id)?`<span class="nnew">${newMark(NNEWS.get(n.id))}</span>`:''}</button>`;
+const cardHTML=n=>`<button type="button" class="ncard${n.color?' nc-'+n.color:''}" data-id="${esc(n.id)}" aria-describedby="nMoveHint">${n.title?`<b>${esc(n.title)}</b>`:''}${notePreview(n)}${NNEWS.has(n.id)?`<span class="nnew">${newMark(NNEWS.get(n.id))}</span>`:''}</button>`;
 export function renderNotes(){
+  if(dragging())return;          // drawn again when the drag ends
   const N=notesNews();NNEWS=N.kind;
   const dot=$('#navNotesNew');dot.hidden=!NNEWS.size;
   const all=sortNotes(NOTES.list.slice()),L=searchNotes(all,NQ),pin=L.filter(n=>n.pinned),oth=L.filter(n=>!n.pinned);
@@ -57,7 +59,9 @@ function startNote(opts){cur=newNote(uid()+uid(),Date.now(),me(),opts);isNew=tru
 function showNote(){
   $('#ntMore').open=false;ntFill(true);
   if(!ntDlg.open)ntDlg.showModal();
-  if(cur.list)$('#ntAdd').focus();else if(isNew)$('#ntB').focus();
+  // a new note is ready to type in; an open list is shown from its top, without the phone's keyboard
+  // popping up (reading the shopping list in the shop)
+  if(isNew)(cur.list?$('#ntAdd'):$('#ntB')).focus();else ntDlg.scrollTop=0;
 }
 // draws the open note; while one of its fields is being typed in, that field is left as it is
 function ntFill(all){
@@ -71,7 +75,7 @@ function ntFill(all){
   $('#ntUncheck').hidden=$('#ntClear').hidden=!n.list||!done.length;
   if(n.list){
     const editing=f&&f.closest&&f.closest('#ntTodo li,#ntDone li')?f.closest('li').dataset.id:null;
-    drawItems($('#ntTodo'),todo,editing);drawItems($('#ntDone'),done,editing);
+    if(!dragging()){drawItems($('#ntTodo'),todo,editing,true);drawItems($('#ntDone'),done,editing)}
     $('#ntDoneW').hidden=!done.length;$('#ntDoneS').textContent=tr.n(done.length,'{n} ticked item','{n} ticked items');
   }
   ntDlg.className='sheet ntdlg'+(n.color?' nc-'+n.color:'');
@@ -80,9 +84,9 @@ function ntFill(all){
   $('#ntFoot').textContent=isNew?'':n.by&&synced()?tr('Changed by {a}, {d}',{a:nm(n.by),d:when}):tr('Changed {d}',{d:when});
 }
 // a list's items; the one being typed in keeps its box (and the cursor in it)
-function drawItems(ul,list,editing){
+function drawItems(ul,list,editing,grip){
   const keep=editing&&ul.querySelector(`li[data-id="${CSS.escape(editing)}"]`);
-  const html=i=>`<li data-id="${esc(i.id)}"><label class="ck"><input type="checkbox"${i.done?' checked':''}><span class="vh">${esc(i.done?tr('Untick {a}',{a:i.text}):tr('Tick {a}',{a:i.text}))}</span></label><input class="itx" value="${esc(i.text)}" aria-label="${esc(tr('Item'))}" maxlength="300" autocomplete="off" enterkeyhint="next"><button type="button" class="x" aria-label="${esc(tr('Remove {a}',{a:i.text}))}">×</button></li>`;
+  const html=i=>`<li data-id="${esc(i.id)}">${grip?`<button type="button" class="grip" aria-label="${esc(tr('Move {a}',{a:i.text}))}" aria-describedby="ntMoveHint">${GRIP}</button>`:''}<label class="ck"><input type="checkbox"${i.done?' checked':''}><span class="vh">${esc(i.done?tr('Untick {a}',{a:i.text}):tr('Tick {a}',{a:i.text}))}</span></label><input class="itx" value="${esc(i.text)}" aria-label="${esc(tr('Item'))}" maxlength="300" autocomplete="off" enterkeyhint="next"><button type="button" class="x" aria-label="${esc(tr('Remove {a}',{a:i.text}))}">×</button></li>`;
   if(!keep){ul.innerHTML=list.map(html).join('');return}
   // rebuild around the item being edited
   const frag=document.createElement('template');frag.innerHTML=list.map(html).join('');
@@ -126,6 +130,32 @@ for(const ul of ['#ntTodo','#ntDone']){const el=$(ul);
     if(e.key==='Enter'){e.preventDefault();$('#ntAdd').focus()}
     else if(e.key==='Backspace'&&!e.target.value){e.preventDefault();const li=e.target.closest('li'),prev=li.previousElementSibling;change((n,t,b)=>removeItem(n,li.dataset.id,t,b));ntFill(false);(prev?prev.querySelector('.itx'):$('#ntAdd')).focus()}});
   el.addEventListener('click',e=>{const x=e.target.closest('.x');if(!x)return;const id=x.closest('li').dataset.id;change((n,t,b)=>removeItem(n,id,t,b));ntFill(false);$('#ntAdd').focus()})}
+
+// ----- putting things in order: drag (a grip on items; hold a card), or the keyboard -----
+const GRIP='<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g></svg>';
+const moveItemTo=(id,above,below)=>{change((n,t,b)=>moveItem(n,id,above,below,t,b));ntFill(false)};
+sortable($('#ntTodo'),{item:'li[data-id]',handle:'.grip',lists:()=>[$('#ntTodo')],scroller:ntDlg,drop:moveItemTo,end:()=>ntFill(false)});
+// arrow keys on an item's grip move it a place up or down
+$('#ntTodo').addEventListener('keydown',e=>{const g=e.target.closest('.grip');if(!g||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
+  const id=g.closest('li').dataset.id,{todo}=visibleItems(cur),k=todo.findIndex(i=>i.id===id),to=k+(e.key==='ArrowUp'?-1:1);if(to<0||to>=todo.length)return;
+  const rest=todo.filter(i=>i.id!==id);moveItemTo(id,rest[to-1]?rest[to-1].id:null,rest[to]?rest[to].id:null);
+  const ng=$(`#ntTodo li[data-id="${CSS.escape(id)}"] .grip`);if(ng)ng.focus();
+  say($('#ntLive'),tr('{a}: place {p} of {n}',{a:todo[k].text,p:to+1,n:todo.length}))});
+// a note dropped among the pinned ones is pinned, among the others unpinned
+const moveCard=(id,above,below,pinned)=>{for(const n of moveNote(NOTES.list,id,above,below,pinned,Date.now(),me()))commit(n)};
+sortable($('#notes'),{item:'.ncard',hold:350,lists:()=>[$('#nPinG'),$('#nOthG')],can:()=>!NQ,
+  start:()=>{$('#notes').classList.add('ndrag');$('#nPin').hidden=false;$('#nOthH').hidden=false;
+    $('#nPinG').dataset.hint=tr('Drop here to pin');$('#nOthG').dataset.hint=tr('Drop here to unpin')},
+  drop:(id,above,below,list)=>moveCard(id,above,below,list===$('#nPinG')),
+  end:()=>{$('#notes').classList.remove('ndrag');renderNotes()}});
+// Alt and an arrow key on a card move it a place earlier or later among its own (pinned or not)
+for(const g of ['#nPinG','#nOthG'])$(g).addEventListener('keydown',e=>{
+  if(!e.altKey||!/^Arrow(Up|Down|Left|Right)$/.test(e.key)||NQ)return;const c=e.target.closest('.ncard');if(!c)return;e.preventDefault();
+  const pin=g==='#nPinG',grp=sortNotes(NOTES.list.slice()).filter(n=>!!n.pinned===pin),k=grp.findIndex(n=>n.id===c.dataset.id),to=k+(/Up|Left/.test(e.key)?-1:1);
+  if(to<0||to>=grp.length)return;const rest=grp.filter(n=>n.id!==c.dataset.id);
+  moveCard(c.dataset.id,rest[to-1]?rest[to-1].id:null,rest[to]?rest[to].id:null,pin);
+  const nc=document.querySelector(`.ncard[data-id="${CSS.escape(c.dataset.id)}"]`);if(nc)nc.focus();
+  say($('#nLive'),tr('{a}: place {p} of {n}',{a:grp[k].title||tr(grp[k].list?'Untitled list':'Untitled note'),p:to+1,n:grp.length}))});
 
 // ----- page and Home -----
 $('#nNewText').onclick=()=>startNote({});

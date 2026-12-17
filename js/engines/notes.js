@@ -9,7 +9,8 @@
 // so a merge keeps the newest of each: one of you ticking "milk" while the other adds "bread" keeps both.
 import {norm} from '../util.js';
 
-const FIELDS=['title','body','list','pinned','color','deleted'];
+// rank: the note's place among the notes (higher first), set by dragging; new notes go first
+const FIELDS=['title','body','list','pinned','color','deleted','rank'];
 export const COLORS=['','yellow','green','blue','pink','purple','grey'];
 const LIMITS={title:120,body:20000,items:500,text:300};
 const MONTH=30*864e5;     // how long a removed item is remembered
@@ -20,7 +21,7 @@ const maxT=(a,b)=>Math.max(a||0,b||0);
 // a new note; `now` and `id` come from the caller, so the same input always gives the same note
 export function newNote(id,now,by,{title='',body='',list=false,texts=[],pinned=false}={}){
   const t={};for(const k of FIELDS)t[k]=now;
-  const n={id,title,body,list,items:[],pinned,color:'',created:now,updated:now,deleted:false,t};
+  const n={id,title,body,list,items:[],pinned,color:'',rank:now,created:now,updated:now,deleted:false,t};
   if(by)n.by=by;
   return texts.reduce((x,s)=>addItem(x,s,now,by),n);
 }
@@ -124,6 +125,7 @@ export function cleanNote(x){
     items:(Array.isArray(x.items)?x.items:[]).slice(0,LIMITS.items*2).filter(i=>i&&typeof i.id==='string'&&i.id.length<=40)
       .map(i=>({id:i.id,text:str(i.text,LIMITS.text),done:!!i.done,o:num(i.o),u:num(i.u),...(i.x?{x:true}:{})}))};
   if(x.by==='a'||x.by==='b')n.by=x.by;
+  if(x.rank!=null&&Number.isFinite(+x.rank))n.rank=+x.rank;
   return n;
 }
 
@@ -134,7 +136,43 @@ export function compact(n,now){
 }
 
 // pinned first, then the most recently changed
-export const sortNotes=list=>list.filter(n=>!n.deleted).sort((a,b)=>(b.pinned-a.pinned)||(b.updated-a.updated));
+// a note's place: its rank, or (a note from before notes could be moved) when it last changed
+const rankOf=n=>n.rank??n.updated??0;
+export const sortNotes=list=>list.filter(n=>!n.deleted).sort((a,b)=>(b.pinned-a.pinned)||(rankOf(b)-rankOf(a)));
+
+// A place between two neighbours' places (lo below hi); either may be missing, at the start or the end.
+export function between(lo,hi){
+  if(lo==null&&hi==null)return 0;if(lo==null)return hi-1;if(hi==null)return lo+1;return (lo+hi)/2;
+}
+const tooClose=(lo,hi)=>lo!=null&&hi!=null&&!(hi-lo>1e-6);
+
+// An item dragged to between the items above and below it (their ids; either missing at an end).
+export function moveItem(n,id,above,below,now,by){
+  let list=items(n);if(!list.some(i=>i.id===id&&!i.x))return n;
+  const oOf=k=>{const i=k&&list.find(j=>j.id===k&&!j.x);return i?i.o:null};
+  if(tooClose(oOf(above),oOf(below))){      // no room left between them after many moves: number them all again
+    const live=list.filter(i=>!i.x&&i.id!==id).sort((p,q)=>p.o-q.o);
+    list=list.map(i=>{const k=live.indexOf(i);return k<0?i:{...i,o:k+1,u:now}})}
+  const o=between(oOf(above),oOf(below)),it=list.find(i=>i.id===id);
+  if(it.o===o&&list===items(n))return n;
+  return touch({...n,items:list.map(i=>i.id===id?{...i,o,u:now}:i)},n,now,by);
+}
+
+// A note dragged to between the notes above and below it in the list (ids; either missing at an end),
+// pinned or not by where it was dropped. Returns the notes that changed (more than one only when the
+// places had to be numbered again).
+export function moveNote(list,id,above,below,pinned,now,by){
+  const n=list.find(x=>x.id===id);if(!n)return [];
+  const rOf=k=>{const x=k&&list.find(y=>y.id===k);return x?rankOf(x):null};
+  let lo=rOf(below),hi=rOf(above);const out=[];
+  if(tooClose(lo,hi)){       // number this group's notes again, keeping their order
+    const group=sortNotes(list).filter(x=>!!x.pinned===!!pinned&&x.id!==id),top=now;
+    group.forEach((x,k)=>{const y=edit(x,{rank:top-k*1000},now,by);if(y!==x)out.push(y)});
+    const r=k=>{const y=out.find(z=>z.id===k);return y?y.rank:rOf(k)};lo=r(below);hi=r(above)}
+  const m=edit(n,{rank:between(lo,hi),pinned:!!pinned},now,by);
+  if(m!==n)out.push(m);
+  return out;
+}
 // every word typed has to be in the title, the text or an item (case and accents ignored)
 export function searchNotes(list,q){
   const words=norm(q).split(/\s+/).filter(Boolean);if(!words.length)return list;

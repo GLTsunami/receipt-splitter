@@ -677,3 +677,15 @@ html.i18n-wait body{visibility:hidden}
 /* the tabs: on a phone a shorter name for Split receipt, and a little less padding, so four fit */
 .views .ts{display:none}
 @media(max-width:519px){.views .tl{display:none}.views .ts{display:inline}.views a{padding:6px 10px}}
+/* putting notes and list items in order (js/ui/drag.js) */
+.ntitems .grip{flex:none;width:28px;height:40px;display:grid;place-items:center;border:0;background:none;color:var(--mute2);cursor:grab;touch-action:none;padding:0;border-radius:var(--r,8px)}
+.ntitems .grip svg{width:18px;height:18px}
+.ntitems .grip:hover{color:var(--ink);background:var(--card2)}
+.ncard{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.drag-src{opacity:.35}
+.drag-ghost{box-shadow:0 18px 40px -12px rgba(0,0,0,.45);background:var(--card);border-radius:calc(var(--r,8px)*1.5);list-style:none;opacity:.96;cursor:grabbing}
+.drag-ghost.ncard[class*=nc-]{background:color-mix(in srgb,var(--nt) 16%,var(--card))}
+.drop-line{position:fixed;height:3px;border-radius:3px;background:var(--acc);z-index:101;pointer-events:none}
+.ndrag .ngrid:empty{min-height:84px;border:2px dashed color-mix(in srgb,var(--acc) 55%,var(--line));border-radius:calc(var(--r,8px)*1.5);display:grid;place-items:center;columns:auto}
+.ndrag .ngrid:empty::after{content:attr(data-hint);color:var(--mute2);font-size:14px}
+html.dragging,html.dragging *{cursor:grabbing!important}
