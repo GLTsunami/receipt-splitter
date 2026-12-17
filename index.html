@@ -39,10 +39,10 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="#home" aria-label="Receipt splitter: home"><span class="logo" aria-hidden="true">R</span><span>Receipt splitter</span></a>
+  <a class="brand" href="#home"><span class="logo" aria-hidden="true">R</span><span>Receipt splitter</span></a>
   <nav class="views" aria-label="Views"><span id="pill" aria-hidden="true"></span>
     <a href="#home" data-v="home">Home</a>
-    <a href="#expenses" data-v="ledger">Expenses<i class="ndot" id="navNew" hidden></i> <small id="navBal"></small></a>
+    <a href="#expenses" data-v="ledger">Expenses<i class="ndot" id="navNew" hidden><span class="vh">, new since you last looked</span></i> <small id="navBal"></small></a>
     <a href="#split" data-v="split">Split receipt</a>
   </nav>
   <button type="button" class="avatar" id="me" aria-haspopup="dialog" aria-label="Account and settings"><span id="meI"></span><i id="meDot" hidden></i></button>
@@ -120,6 +120,7 @@
     </div>
   </section>
   <aside class="card">
+    <h2 class="vh">How it splits</h2>
     <div class="asel" id="asel" aria-live="polite"></div>
     <div class="who a"><span id="la"></span><b id="ta"></b><small id="ca"></small></div>
     <div class="who b"><span id="lb"></span><b id="tb"></b><small id="cb"></small></div>
@@ -137,11 +138,11 @@
     <h3>Settings</h3>
     <label class="opt"><input type="checkbox" id="sav"><span>Give each saving to whoever's item it was<small>Items are weighed at their price after savings (POUPANÇA, DESCONTO DIRETO), even when the saving goes to the loyalty card rather than off the till.</small></span></label>
     <div id="adjs"></div>
-    <div class="pct"><span>Shared items</span><input type="range" id="pct" min="0" max="100" step="5"><span id="pctl"></span></div>
+    <div class="pct"><span id="pctT">Shared items</span><input type="range" id="pct" min="0" max="100" step="5" aria-labelledby="pctT"><span id="pctl"></span></div>
   </aside>
   </div>
 </main>
-<div id="mini"><button type="button" id="mSum" aria-label="See how it is split"><span class="a" id="ma"></span><span class="b" id="mb"></span></button><button class="btn acc" id="mSave" type="button">Add to expenses</button></div>
+<div id="mini"><button type="button" id="mSum"><span class="a" id="ma"></span><span class="b" id="mb"></span><span class="vh">. See how it is split</span></button><button class="btn acc" id="mSave" type="button">Add to expenses</button></div>
 <div id="over">Drop the receipt</div>
 <dialog id="zoom" aria-label="Receipt picture"><button type="button" class="x" aria-label="Close">×</button><img id="zimg" alt="Receipt"></dialog>
 
@@ -185,7 +186,7 @@
 <dialog id="tour" class="sheet" aria-label="What Receipt splitter does">
   <div class="tour">
     <div class="ttop"><span class="logo" aria-hidden="true">R</span><button type="button" class="link" id="tSkip">Skip</button></div>
-    <div class="slides" id="slides" tabindex="-1">
+    <div class="slides" id="slides" tabindex="0" role="region" aria-label="Tour">
       <section class="slide" aria-label="1 of 4">
         <div class="art"><div class="mock">
           <div class="xr"><span class="ln"></span><span class="chip a" data-n="a"></span><b>3.48</b></div>

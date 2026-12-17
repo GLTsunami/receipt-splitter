@@ -1,4 +1,6 @@
 :root{color-scheme:light dark;
+/* muted text that sits on a tinted background: a little closer to the text colour, for contrast in every theme */
+--mute2:color-mix(in srgb,var(--mute) 78%,var(--ink));
 --bg:light-dark(#eef3ef,#0e1411);--ink:light-dark(#16211a,#e6ede8);--mute:light-dark(#5a665e,#9aa79f);
 --line:light-dark(#d5ddd7,#253029);--soft:light-dark(#e4ebe6,#18201b);--card:light-dark(#fff,#131b16);--card2:light-dark(#e9efea,#1b241e);
 --a:light-dark(#1f5fa8,#8ab8f0);--b:light-dark(#b5481c,#f0a37c);--acc:light-dark(#2f6b3c,#b5d6ae);--on-acc:light-dark(#fff,#10200f);
@@ -231,7 +233,7 @@ a.card:hover{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));transfor
 /* search and filters: stays in reach under the header while scrolling the list */
 .find{position:sticky;top:var(--toph,64px);z-index:4;margin:16px -6px 0;padding:10px 6px 8px;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .srch{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:0 6px 0 16px;min-height:48px;transition:border-color .25s,box-shadow .3s var(--ease)}
-.srch:focus-within{border-color:color-mix(in srgb,var(--acc) 60%,var(--line));box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 14%,transparent)}
+.srch:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 30%,transparent)}
 .srch svg{width:19px;height:19px;color:var(--mute);flex:none}
 .srch input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;padding:10px 0;outline:0}
 .srch input::-webkit-search-cancel-button{display:none}
@@ -299,7 +301,7 @@ mark{background:color-mix(in srgb,var(--acc) 30%,transparent);color:inherit;bord
 .splitgrid{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){#split{padding-bottom:40px}.splitgrid{grid-template-columns:minmax(0,1fr) 370px}aside{position:sticky;top:84px;align-self:start}#mini{display:none!important}}
 #drop{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;border:1.5px dashed color-mix(in srgb,var(--acc) 50%,var(--line));border-radius:calc(var(--r,8px)*1.75);padding:20px;background:color-mix(in srgb,var(--acc) 6%,var(--card))}
-#drop p{margin:0;flex:1 1 240px;color:var(--mute)}
+#drop p{margin:0;flex:1 1 240px;color:var(--mute2)}
 #drop p b{color:var(--ink);display:block;font-size:18px}
 /* receipts: each one a card; hovering lights it softly, the open one holds the editor */
 .rcs{display:flex;flex-direction:column;gap:10px;margin-top:16px}
@@ -354,7 +356,7 @@ background:linear-gradient(var(--c1),var(--c1)) 0 0/4px 50% no-repeat,linear-gra
 @media(min-width:640px){.it{grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"sg nm pr x"}}
 .nm{grid-area:nm}.pr{grid-area:pr;text-align:right}.seg{grid-area:sg}.x{grid-area:x}
 .nm input{width:100%;border:0;border-bottom:1px solid transparent;background:transparent;padding:2px 0;font-weight:600;font-size:16px}
-.nm input:hover,.nm input:focus{border-bottom-color:var(--line);outline:0}
+.nm input:hover{border-bottom-color:var(--line)}.nm input:focus{border-bottom-color:var(--acc);box-shadow:0 1px 0 var(--acc);outline:0}
 .nm small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
 .nm small em{font-style:normal;color:var(--ink)}
 .w{color:var(--warn)}
@@ -489,7 +491,7 @@ dialog.sheet,#zoom{overscroll-behavior:contain}
 .edpic .eth svg{width:22px;height:22px;color:var(--acc)}
 .edpic .et{flex:1;min-width:0}
 .edpic b{display:block;font-size:15px}
-.edpic small{display:block;color:var(--mute);font-size:13px}
+.edpic small{display:block;color:var(--mute2);font-size:13px}
 .edpic .chev{color:var(--mute);font-size:22px;line-height:1}
 .sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;margin-top:12px}
 .sw button{border:1px solid var(--line);background:transparent;border-radius:var(--r,8px);padding:8px;text-align:left;min-height:44px}
@@ -577,7 +579,7 @@ dialog.sheet,#zoom{overscroll-behavior:contain}
 .chip.s{background:linear-gradient(90deg,var(--a) 50%,var(--b) 50%);color:var(--on-a)}
 .xr b{font-size:13px;width:3.2em;text-align:right}
 .xt{display:flex;justify-content:space-between;margin-top:10px;font-weight:700;font-size:15px}
-.xt .a{color:var(--a)}.xt .b{color:var(--b)}
+.xt .a{color:color-mix(in srgb,var(--a) 85%,var(--ink))}.xt .b{color:color-mix(in srgb,var(--b) 85%,var(--ink))}
 .paper{width:150px;height:200px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:18px 16px;position:relative;overflow:hidden}
 .paper i{display:block;height:7px;border-radius:4px;background:var(--line);margin:0 0 11px}
 .paper i:nth-child(2n){width:70%}.paper i:nth-child(3n){width:85%}
@@ -587,7 +589,7 @@ dialog.sheet,#zoom{overscroll-behavior:contain}
 .badge .dot{width:8px;height:8px}
 .bigv{font-size:40px;font-weight:800;color:var(--a);margin:2px 0 10px;letter-spacing:-.02em}
 .methods{display:flex;flex-wrap:wrap;gap:6px}
-.methods span{font-size:12.5px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+.methods span{font-size:12.5px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mute2)}
 .methods span:first-child{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .pair2{display:flex;align-items:center;gap:0;width:min(300px,100%)}
 .pair2 .avatar{width:74px;height:74px;font-size:26px;color:var(--on-a);background:var(--a);border:0}
@@ -605,3 +607,6 @@ dialog.sheet,#zoom{overscroll-behavior:contain}
 .hnew span{margin-left:auto;color:var(--acc)}
 .newm{display:inline-block;font-size:11px;font-weight:700;line-height:1.5;padding:0 6px;border-radius:99px;background:var(--acc);color:var(--on-acc,#fff);vertical-align:.1em}
 .views a[aria-current] .ndot{display:none}
+/* read by screen readers, not shown */
+.vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.mock .note{color:var(--mute2)}

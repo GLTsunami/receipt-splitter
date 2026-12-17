@@ -70,7 +70,7 @@ export function renderTotals(){
   $('#chk').innerHTML=ck.map(([l,v,w])=>`<li${w?' class="warn"':''}><span>${esc(l)}</span><span>${esc(v)}</span></li>`).join('');
   $('#basis').innerHTML=c.paid==null?'':[['paid',`What you paid at the till (${fmt(c.paid)})`,'Matches the receipt total. Each person pays in proportion to their items.'],['cost',`The real cost after savings (${fmt(c.cost)})`,'Savings that go back onto your loyalty card count as money back, so the split comes out lower than the till total.']].map(([v,l,s])=>`<label class="opt"><input type="radio" name="basis" value="${v}"${(c.usePaid?'paid':'cost')===v?' checked':''}><span>${esc(l)}<small>${s}</small></span></label>`).join('');
   $('#adjs').innerHTML=c.usePaid?'':R.adjustments.map((a,i)=>`<label class="opt"><input type="checkbox" data-adj="${i}"${a.on?' checked':''}><span>${a.amount<0?`Add ${esc(a.label)} (${esc(fmt(-a.amount))}) to the total`:`Take ${esc(a.label)} (${esc(fmt(a.amount))}) off the total`}<small>${a.kind==='fee'?'A fee on the whole order, shared in proportion to each person\'s items.':a.kind==='payment'?'Looks like a balance or voucher used to pay. That is a way of paying, not a saving, so it is usually left off.':'A discount on the whole basket, shared in proportion to each person\'s items.'}</small></span></label>`).join('');
-  $('#sav').checked=S.savings;$('#pct').value=S.pct;$('#pctl').textContent=`${nm('a')} ${S.pct}% · ${nm('b')} ${100-S.pct}%`;
+  $('#sav').checked=S.savings;$('#pct').value=S.pct;$('#pctl').textContent=`${nm('a')} ${S.pct}% · ${nm('b')} ${100-S.pct}%`;$('#pct').setAttribute('aria-valuetext',`${nm('a')} pays ${S.pct}%, ${nm('b')} ${100-S.pct}%`);
   // the panel says which receipt it is showing, and slides its numbers in when that changes
   const k=selKey(),as=$('#asel'),day=saved?saved.date:R.date,dt=day?new Date(day+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short'}):'';
   as.innerHTML=`<b>${esc(saved?saved.desc:R.store||'Receipt')}</b><span>${esc([dt,saved?'saved':R.sample?'sample':'not saved yet'].filter(Boolean).join(' · '))}</span>`;
@@ -232,7 +232,7 @@ export function renderRcs(){
   }
   for(const c of cards){const card=box.querySelector(`.rcard[data-k="${CSS.escape(c.k)}"]`),h=card.firstElementChild,on=c.k===sel;
     h.innerHTML=rcHead(c,on);h.setAttribute('aria-expanded',on&&rcOpen);
-    h.setAttribute('aria-label',on?(rcOpen?'Fold this receipt':'Open this receipt'):'Open this receipt');}
+}
   const sc=box.querySelector('.rcard.sel');
   if(sc){// a card for a different receipt unfolds from its header (the same one, just saved, stays open)
     if(fresh&&rcSel!==undefined&&S.receipt!==rcSel&&rcOpen&&!calm())void sc.offsetHeight;

@@ -31,6 +31,10 @@ Used on phones (mainly Android) and on PC.
 - **Firestore rules:** when `firestore.rules` changes, the owner must paste it into the Firebase
   console (Firestore Database, Rules, Publish). Tell them in your answer; you can't publish it.
 - Plain, friendly wording in the UI; no jargon. Respect `prefers-reduced-motion`.
+- **Accessible in every theme:** text contrast at least 4.5:1 in all themes, light and dark (muted text
+  on a tinted background uses `--mute2`, not `--mute`); every control has a name that includes its
+  visible text (extra words for screen readers go in a `.vh` span, which is read but not shown); every
+  form field has a label; headings go in order; anything focusable shows a clear focus mark.
 - **Modular, with engines wherever possible.** New logic goes in an engine in `js/engines/`: plain
   functions that take what they work on as arguments and return a result, with no page, storage or
   app-state access, and a unit test in `tests/`. The screen side goes in the `js/ui/` module of its page
@@ -149,4 +153,6 @@ Used on phones (mainly Android) and on PC.
   they contain personal details), and keep the Continente sample receipt in the app reading the same
   (`€40.04`, split `€24.98 / €15.06` with the items assigned as the sample comes).
 - Check phone width (375 px) as well as desktop for any layout change.
+- For a change to the UI, run an accessibility check (axe-core, WCAG 2.1 AA and 2.2 target size) on
+  the pages and windows it touches, in more than one theme and in light and dark.
 - Check offline: load once, stop the server, reload; the app and the ledger must still work.
