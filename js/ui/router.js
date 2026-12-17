@@ -3,6 +3,7 @@ import {markNotesSeen, markSeen} from '../state.js';
 import {openEd} from './editor.js';
 import {renderLedger} from './expenses.js';
 import {renderNotes} from './notes.js';
+import {renderPrices} from './prices.js';
 import {foldSaved, renderRcs} from './split.js';
 import {$, calm} from '../util.js';
 
@@ -10,10 +11,10 @@ import {$, calm} from '../util.js';
 // the pages: home (the start), expenses, splitting a receipt, notes, and More with the home hub's tools
 // (calendar, chores, meals, documents). Links inside the split page (like #owe) keep it open.
 let view='',slideN=0;
-const ORDER={home:0,ledger:1,split:2,notes:3,more:4,cal:5,chores:6,meals:7,docs:8};
-const HASH={'#expenses':'ledger','#notes':'notes','#more':'more','#calendar':'cal','#chores':'chores','#meals':'meals','#docs':'docs'};
+const ORDER={home:0,ledger:1,split:2,notes:3,more:4,cal:5,chores:6,meals:7,docs:8,prices:9};
+const HASH={'#expenses':'ledger','#notes':'notes','#more':'more','#calendar':'cal','#chores':'chores','#meals':'meals','#docs':'docs','#prices':'prices'};
 // the tools sit under More in the tabs
-const TAB={cal:'more',chores:'more',meals:'more',docs:'more'};
+const TAB={cal:'more',chores:'more',meals:'more',docs:'more',prices:'more'};
 const PAGES=Object.keys(ORDER);
 export function route(){
   // "Add an expense" from the app icon's shortcuts: open the form over Home
@@ -28,6 +29,7 @@ export function route(){
     if(from==='ledger'&&v!=='ledger')markSeen();
     if(from==='notes'&&v!=='notes'){markNotesSeen();renderNotes()}
     if(v==='split'&&from&&from!=='split')renderRcs();
+    if(v==='prices'||v==='more')renderPrices();
     for(const a of document.querySelectorAll('.views a'))if(a.dataset.v===(TAB[v]||v))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
     if(from&&from!==v)scrollTo(0,0);
     view=v;renderLedger();movePill(!from);

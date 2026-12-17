@@ -5,6 +5,7 @@ import {S, TOUR} from './state.js';
 import {renderAccount} from './ui/account.js';
 import {runRepeats} from './ui/expenses.js';
 import {showErr, toast} from './ui/feedback.js';
+import './ui/find.js';
 import './ui/calendar.js';
 import './ui/docs.js';
 import {startGcal} from './ui/gcal.js';

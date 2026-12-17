@@ -58,7 +58,8 @@ module, a place on Home or More, tests and Portuguese, the way these are built.
   a classic script in `<head>` so it applies before the page draws.
 - `js/`: the app as ES modules, no build step (browsers load them as they are). `js/main.js` starts it.
   - `js/engines/`: the logic, with no page or storage access, so it can be tested in Node:
-    `receipt.js` (reading receipts), `split.js` (`calc(R,o)`), `notes.js` (notes and lists, merging), `hub.js` (the home hub's
+    `receipt.js` (reading receipts), `split.js` (`calc(R,o)`), `notes.js` (notes and lists, merging), `prices.js` (price
+    memory), `aisles.js` (shopping lists by aisle), `search.js` (searching everything), `gcal.js` (Google Calendar), `hub.js` (the home hub's
     records), `calendar.js` (dates, repeats, chores due, documents, agenda, reminders), `shopping.js` (receipt and list matching,
     meals), `ledger.js` (balance, categories, monthly
     copies, item memory, checking outside data), `splitwise.js` (CSV import), `export.js` (backup file and spreadsheet), `files.js` (pdf.js,
@@ -67,7 +68,7 @@ module, a place on Home or More, tests and Portuguese, the way these are built.
     replaced (an imported binding can't be reassigned).
   - `js/ui/`: one module per page or window (`split`, `expenses`, `home`, `notes`, `editor`, `account`, `welcome`,
     `backup`, `splitwise`, `router`, `theme-picker`, `pictures`, `feedback`; the hub: `hub`, `more`, `calendar`, `event`,
-    `chores`, `meals`, `docs`, `shopping`, `reminders`).
+    `chores`, `meals`, `docs`, `shopping`, `reminders`, `gcal`, `prices`, `aisles`; `find`: searching everything).
   - `js/ui/later.js`: the windows that load on first use (see Start-up speed below).
   - `js/lang.js`: the language in use (`LANG`), `tr()` and `LOC`; `js/lang/pt.js`: the Portuguese
     dictionary; `js/engines/i18n.js`: the translation engine; `js/ui/translate.js`: puts the text of
@@ -231,6 +232,19 @@ module, a place on Home or More, tests and Portuguese, the way these are built.
   Owner setup (done once, in Google Cloud for the Firebase project): the Google Calendar API turned on, and the
   three scopes on the OAuth consent screen's Data access. The consent screen is "In production" (no test users;
   Google shows an "unverified app" warning once).
+  Price memory (`engines/prices.js`; Prices tool on More, `ui/prices.js`): `priceHistory(entries,skip)` reads every
+  saved expense's receipt (`rc.items`), keyed by the item's name without case, accents or extra spaces, with the
+  price for one (`unitOf`: price / qty, before savings) and the shop. On the Split page each item says how its
+  price moved since the last time ("Up from €0.89 on 3 Dec"; the receipt itself left out). The Prices page lists
+  things most bought first, with the latest price, the change since the time before, the cheapest shop and history.
+  Shopping lists by aisle (`engines/aisles.js`, `ui/aisles.js`): "Sort by aisle" on a list (`aisles`, a synced note
+  field) groups the things to buy in the shop's order (`AISLES`), from a Portuguese and English word list (phrases
+  first: "pasta de dentes" is personal care). Each item's aisle button moves it; the list remembers it for both
+  phones (`amap`, a synced note field: name → aisle; `setAisle`). No dragging while sorted by aisle.
+  Search everything (`engines/search.js`, `ui/find.js`): the search button in the top bar, Ctrl+K, or / when not
+  typing. Every word must match (accents ignored, 12,50 = 12.50), in expenses (description, shop, receipt items,
+  amount), notes (title, text, items, labels), events, chores, meals (and ingredients), documents (with notes and
+  kind) and prices; newest first, six of each kind until "Show all". A result opens where it lives.
   Navigation: on phones the tabs are a bar at the bottom with icons (Home, Expenses, Split, Notes, More); `#mini` and
   the toast sit above it. On wider screens the same five are the tabs at the top.
 - **New since you last looked:** `unseen(entries,me,since)` (ledger engine) finds the entries the other

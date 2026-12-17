@@ -8,10 +8,12 @@
 // whole note, each field keeps the time it changed (t.title, t.body...) and each item its own time,
 // so a merge keeps the newest of each: one of you ticking "milk" while the other adds "bread" keeps both.
 import {norm} from '../util.js';
+import {cleanAmap, moveTo} from './aisles.js';
 
 // rank: the note's place among the notes (higher first), set by dragging; new notes go first
 // labels: the note's labels (names), to sort notes by topic and show only one topic's
-const FIELDS=['title','body','list','pinned','color','deleted','rank','labels'];
+// aisles: a list shown by the shop's aisles; amap: where the two of you moved things (engines/aisles.js)
+const FIELDS=['title','body','list','pinned','color','deleted','rank','labels','aisles','amap'];
 export const COLORS=['','yellow','green','blue','pink','purple','grey'];
 const LIMITS={title:120,body:20000,items:500,text:300};
 const MONTH=30*864e5;     // how long a removed item is remembered
@@ -152,6 +154,7 @@ export function cleanNote(x){
       ...(m.w?{w:num(m.w)}:{}),...(m.h?{h:num(m.h)}:{}),...(m.dur?{dur:num(m.dur)}:{}),o:num(m.o),u:num(m.u),...(m.x?{x:true}:{})}));
   if(md.length)n.media=md;
   const lb=cleanLabels(x.labels);if(lb.length)n.labels=lb;
+  if(x.aisles)n.aisles=true;const am=cleanAmap(x.amap);if(Object.keys(am).length)n.amap=am;
   return n;
 }
 
@@ -242,3 +245,5 @@ export function searchNotes(list,q){
 // whether a note has anything in it: a title, text, an item or a picture, drawing or recording
 export const emptyNote=n=>!n.title.trim()&&!n.body.trim()&&!items(n).some(i=>!i.x)&&!visibleMedia(n).length;
 export const listCount=n=>{const v=visibleItems(n);return {todo:v.todo.length,done:v.done.length}};
+// a list's thing moved to another aisle: remembered on the list, for both phones
+export const setAisle=(n,text,aisle,now,by)=>edit(n,{amap:moveTo(n.amap,text,aisle)},now,by);

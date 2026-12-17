@@ -3,6 +3,7 @@ import {parseATQR} from '../engines/atqr.js';
 import {makePic, ocr, pictureFromFiles, readPdf, readQR, READS} from '../engines/files.js';
 import {applyMemory, picOf, rcOfEntry} from '../engines/ledger.js';
 import {PICS} from '../engines/pics.js';
+import {priceChange, priceHistory, priceKey, unitOf} from '../engines/prices.js';
 import {bestReading, noReceipt, reconciles} from '../engines/receipt.js';
 import {calc} from '../engines/split.js';
 import {LOC, tr} from '../lang.js';
@@ -19,11 +20,18 @@ const hist=[];
 const snap=()=>{hist.push(JSON.stringify(S.receipt));if(hist.length>40)hist.shift();$('#undo').disabled=false};
 const undo=()=>{if(!hist.length)return;S.receipt=JSON.parse(hist.pop());$('#undo').disabled=!hist.length;save();renderAll();hideToast()};
 
+// what each thing cost the last time (from the saved receipts, leaving this one out), for a word under it
+let PH=new Map();
+function priceNote(it){
+  const ch=priceChange(PH.get(priceKey(it.label||it.name)),unitOf(it),S.receipt.date||today());if(!ch)return '';
+  const up=ch.diff>0,p=efmt(ch.prev),d=new Date(ch.date+'T12:00').toLocaleDateString(LOC,{day:'numeric',month:'short'}),each=it.qty!==1;
+  return `<span class="pch ${up?'up':'down'}"><span aria-hidden="true">${up?'▲':'▼'}</span> ${esc(up?(each?tr('Up from {p} each on {d}',{p,d}):tr('Up from {p} on {d}',{p,d})):(each?tr('Down from {p} each on {d}',{p,d}):tr('Down from {p} on {d}',{p,d})))}</span>`;
+}
 function rowHTML(it){
-  const net=it.price-(S.savings?it.discount:0);
+  const net=it.price-(S.savings?it.discount:0),R0=S.receipt;
   const bits=[it.qty!==1?`${esc(it.qty)} ×`:'',it.discount?`<em>${esc(tr('−{n} saving',{n:fnum(it.discount)}))}</em>`:'',
     it.fixed!=null?`<strong class="w">${esc(tr('Read as {n}, corrected to match the subtotal: check it',{n:fnum(it.fixed)}))}</strong>`:'',
-    it.suspect?`<strong class="w">${tr('Possibly misread: check against the receipt')}</strong>`:'',it.mem?`<span class="memo">${tr('as last time')}</span>`:''].filter(Boolean).join(' · ');
+    it.suspect?`<strong class="w">${tr('Possibly misread: check against the receipt')}</strong>`:'',it.mem?`<span class="memo">${tr('as last time')}</span>`:'',R0.none||R0.sample?'':priceNote(it)].filter(Boolean).join(' · ');
   return `<div class="it ${it.who}" data-id="${esc(it.id)}">
   <div class="seg" role="group" aria-label="${tr('Whose item')}">${['a','s','b'].map(w=>`<button type="button" data-w="${w}" aria-pressed="${it.who===w}">${w==='s'?tr('Shared'):esc(nm(w))}</button>`).join('')}</div>
   <div class="nm"><input value="${esc(it.label||it.name)}" data-f="label" aria-label="${tr('Item name')}" placeholder="${tr('Item name')}">${bits?`<small>${bits}</small>`:''}</div>
@@ -32,7 +40,7 @@ function rowHTML(it){
 }
 
 function renderList(){
-  const R=S.receipt;
+  const R=S.receipt;PH=priceHistory(live(),R.savedId);
   document.body.classList.toggle('norc',!!R.none);showThumb();$('#addPic').hidden=!!(R.none||R.sample||R.pic);
   $('#list').innerHTML=R.items.length?R.items.map(rowHTML).join(''):`<p class="empty">${tr('No items found yet. Add them by hand, or try a sharper photo.')}</p>`;
   $('#store').innerHTML=esc(R.store||tr('Receipt'))+(R.sample?`<span class="tag">${tr('Sample receipt')}</span>`:'');

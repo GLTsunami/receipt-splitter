@@ -49,6 +49,12 @@
 <link rel="modulepreload" href="js/ui/split.js">
 <link rel="modulepreload" href="js/ui/translate.js">
 <link rel="modulepreload" href="js/util.js">
+<link rel="modulepreload" href="js/ui/prices.js">
+<link rel="modulepreload" href="js/ui/find.js">
+<link rel="modulepreload" href="js/ui/aisles.js">
+<link rel="modulepreload" href="js/engines/search.js">
+<link rel="modulepreload" href="js/engines/prices.js">
+<link rel="modulepreload" href="js/engines/aisles.js">
 <link rel="modulepreload" href="js/engines/calendar.js">
 <link rel="modulepreload" href="js/engines/hub.js">
 <link rel="modulepreload" href="js/engines/shopping.js">
@@ -74,7 +80,8 @@
     <a href="#notes" data-v="notes"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg><span class="vt">Notes<i class="ndot" id="navNotesNew" hidden><span class="vh">, new since you last looked</span></i></span></a>
     <a href="#more" data-v="more"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span class="vt">More<i class="ndot" id="navMoreNew" hidden><span class="vh">, something due today</span></i></span></a>
   </nav>
-  <button type="button" class="avatar" id="me" aria-haspopup="dialog" aria-label="Account and settings"><span id="meI"></span><i id="meDot" hidden></i></button>
+  <div class="topr"><button type="button" class="avatar findb" id="findBtn" aria-keyshortcuts="Control+K" title="Search everything (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span class="vh">Search everything</span></button>
+  <button type="button" class="avatar" id="me" aria-haspopup="dialog" aria-label="Account and settings"><span id="meI"></span><i id="meDot" hidden></i></button></div>
 </header>
 
 <main id="home" class="page">
@@ -120,6 +127,7 @@
     <a class="hact tool" href="#calendar"><span class="ic" aria-hidden="true"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span><b>Calendar</b><small id="tCal"></small></span></a>
     <a class="hact tool" href="#chores"><span class="ic" aria-hidden="true"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.8-5"/></svg></span><span><b>Chores</b><small id="tCh"></small></span></a>
     <a class="hact tool" href="#meals"><span class="ic" aria-hidden="true"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v18M5 3v5a2 2 0 0 0 4 0V3M17 21V3c-2.2 1.4-3.5 4-3.5 7.5V13H17"/></svg></span><span><b>Meals</b><small id="tMl"></small></span></a>
+    <a class="hact tool" href="#prices"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="vi"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/></svg></span><span><b>Prices</b><small id="tPr"></small></span></a>
     <a class="hact tool" href="#docs"><span class="ic" aria-hidden="true"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 13h6"/></svg></span><span><b>Documents</b><small id="tDc"></small></span></a>
   </div>
   <section class="card remc">
@@ -174,6 +182,13 @@
   <label class="srch nsrch" id="dcFind" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="dq" type="search" placeholder="Search documents" autocomplete="off" enterkeyhint="search" aria-label="Search documents"></label>
   <ul class="dcl" id="dcL"></ul>
   <section class="card nempty" id="dcEmpty" hidden><b>No documents yet</b><p class="note">Keep warranties, contracts, insurance and manuals here, with a photo. The app reminds you before one runs out.</p></section>
+</main>
+
+<main id="prices" class="page" hidden>
+  <div class="phead"><div><a href="#more" class="back">‹ More</a><h1>Prices</h1></div></div>
+  <label class="srch nsrch" id="prFind" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="pq" type="search" placeholder="Search what you bought" autocomplete="off" enterkeyhint="search" aria-label="Search what you bought"></label>
+  <ul class="prl" id="prL"></ul>
+  <section class="card nempty" id="prEmpty" hidden><b>No prices yet</b><p class="note">Every receipt you add to the expenses remembers what each thing cost. Here you see how prices move, and which shop is cheapest.</p></section>
 </main>
 
 <main id="notes" class="page" hidden>
@@ -368,6 +383,7 @@
     <input id="ntT" class="ntt" placeholder="Title" aria-label="Title" maxlength="120" autocomplete="off">
     <textarea id="ntB" class="ntb" placeholder="Write something" aria-label="Note" rows="6"></textarea>
     <div id="ntL" hidden>
+      <button type="button" class="ghost ntais" id="ntAis" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6"/><path d="m16 15 3 3-3 3"/></svg><span>Sort by aisle</span></button>
       <ul class="ntitems" id="ntTodo"></ul>
       <label class="ntadd"><span aria-hidden="true">+</span><input id="ntAdd" placeholder="Add an item" aria-label="Add an item" autocomplete="off" enterkeyhint="enter" maxlength="300"></label>
       <details class="ntdone" id="ntDoneW" hidden><summary id="ntDoneS"></summary><ul class="ntitems" id="ntDone"></ul></details>
@@ -486,6 +502,21 @@
     <p class="note">This receipt seems to have these things from your shopping list. Tick them off?</p>
     <div class="shopl" id="shopL"></div>
     <div class="thfoot edfoot"><button type="button" class="ghost" id="shopN">Not now</button><button type="button" class="btn" id="shopY">Tick them off</button></div>
+  </div>
+</dialog>
+<dialog id="aisle" class="sheet" aria-labelledby="aisleH">
+  <div class="th">
+    <div class="thhead"><h2 id="aisleH">Which aisle?</h2><button class="x" type="button" id="aisleC" aria-label="Close">×</button></div>
+    <p class="note" id="aisleT"></p>
+    <div class="aislel" id="aisleL" role="group" aria-labelledby="aisleH"></div>
+  </div>
+</dialog>
+<dialog id="findDlg" class="sheet findd" aria-labelledby="fH">
+  <div class="th">
+    <div class="thhead"><h2 id="fH">Search everything</h2><button class="x" type="button" id="fC" aria-label="Close">×</button></div>
+    <label class="srch fsrch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="fq" type="search" placeholder="Expenses, notes, events, documents…" autocomplete="off" enterkeyhint="search" aria-label="Search everything" aria-describedby="fN"></label>
+    <p class="vh" id="fN" aria-live="polite"></p>
+    <div id="fRes"></div>
   </div>
 </dialog>
 <div id="toast" role="status"><span id="toastT"></span><button id="toastU" type="button">Undo</button></div>

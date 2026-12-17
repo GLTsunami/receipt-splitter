@@ -1,9 +1,11 @@
 // The Notes page, the note window and the notes card on Home: shared notes and checklists.
 // All changes go through js/engines/notes.js; this module draws them, saves and sends them.
-import {addItem, addMedia, cleanNote, clearDone, COLORS, compact, edit, emptyNote, hasLabel, listCount, mergeNotes, moveItem, moveNote, newNote, removeItem, removeMedia, replaceMedia, searchNotes, setDeleted, setItem, setLabels, sortNotes, toList, toText, uncheckAll, visibleItems, visibleMedia} from '../engines/notes.js';
+import {byAisle} from '../engines/aisles.js';
+import {addItem, addMedia, cleanNote, clearDone, COLORS, compact, edit, emptyNote, hasLabel, listCount, mergeNotes, moveItem, moveNote, newNote, removeItem, removeMedia, replaceMedia, searchNotes, setAisle, setDeleted, setItem, setLabels, sortNotes, toList, toText, uncheckAll, visibleItems, visibleMedia} from '../engines/notes.js';
 import {LOC, tr} from '../lang.js';
 import {nm, NOTES, notesNews, nsave, pushNote, SYNC, synced} from '../state.js';
 import {dragging, say, sortable} from './drag.js';
+import {aisleName, openAisle} from './aisles.js';
 import {openDraw} from './draw.js';
 import {newMark} from './expenses.js';
 import {toast} from './feedback.js';
@@ -67,7 +69,7 @@ const PINSVG='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="cu
 
 // ----- the note window -----
 const ntDlg=$('#nt');let cur=null,isNew=false;
-function openNote(id){const n=byId(id);if(!n)return;cur=n;isNew=false;showNote()}
+export function openNote(id){const n=byId(id);if(!n)return;cur=n;isNew=false;showNote()}
 function startNote(opts){cur=newNote(uid()+uid(),Date.now(),me(),opts);isNew=true;showNote()}
 function showNote(){
   $('#ntMore').open=false;ntFill(true);
@@ -88,7 +90,9 @@ function ntFill(all){
   $('#ntUncheck').hidden=$('#ntClear').hidden=!n.list||!done.length;
   if(n.list){
     const editing=f&&f.closest&&f.closest('#ntTodo li,#ntDone li')?f.closest('li').dataset.id:null;
-    if(!dragging()){drawItems($('#ntTodo'),todo,editing,true);drawItems($('#ntDone'),done,editing)}
+    // by aisle: the things to buy in the shop's order, under each aisle's name (no dragging then)
+    if(!dragging()){if(n.aisles){if(!(f&&f.classList&&f.classList.contains('itx')&&$('#ntTodo').contains(f)&&$('#ntTodo').querySelector('.agrp')))drawAisles($('#ntTodo'),todo,n.amap)}else drawItems($('#ntTodo'),todo,editing,true);drawItems($('#ntDone'),done,editing)}
+    $('#ntAis').setAttribute('aria-pressed',!!n.aisles);$('#ntAis').hidden=!todo.length&&!n.aisles;
     $('#ntDoneW').hidden=!done.length;$('#ntDoneS').textContent=tr.n(done.length,'{n} ticked item','{n} ticked items');
   }
   drawMedia(n);$('#ntLabels').innerHTML=labelChips(n);
@@ -97,6 +101,12 @@ function ntFill(all){
   const when=n.updated?new Date(n.updated).toLocaleString(LOC,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
   $('#ntFoot').textContent=isNew?'':n.by&&synced()?tr('Changed by {a}, {d}',{a:nm(n.by),d:when}):tr('Changed {d}',{d:when});
 }
+// a list's things to buy, aisle by aisle; each has a button saying its aisle, to move it to another
+const itemBody=i=>`<label class="ck"><input type="checkbox"${i.done?' checked':''}><span class="vh">${esc(i.done?tr('Untick {a}',{a:i.text}):tr('Tick {a}',{a:i.text}))}</span></label><input class="itx" value="${esc(i.text)}" aria-label="${esc(tr('Item'))}" maxlength="300" autocomplete="off" enterkeyhint="next"><button type="button" class="x" aria-label="${esc(tr('Remove {a}',{a:i.text}))}">×</button>`;
+function drawAisles(ul,list,amap){
+  ul.innerHTML=byAisle(list,amap).map(g=>`<li class="agrp"><h3 class="aisleh">${esc(aisleName(g.aisle))}</h3><ul class="ntitems">${g.items.map(i=>`<li data-id="${esc(i.id)}"><button type="button" class="aib" data-a="${g.aisle}" aria-label="${esc(tr('Aisle for {a}: {b}',{a:i.text,b:aisleName(g.aisle)}))}" title="${esc(tr('Change aisle'))}">${AISLESVG}</button>${itemBody(i)}</li>`).join('')}</ul></li>`).join('');
+}
+const AISLESVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6"/><path d="m16 15 3 3-3 3"/></svg>';
 // a list's items; the one being typed in keeps its box (and the cursor in it)
 function drawItems(ul,list,editing,grip){
   const keep=editing&&ul.querySelector(`li[data-id="${CSS.escape(editing)}"]`);
@@ -145,10 +155,15 @@ for(const ul of ['#ntTodo','#ntDone']){const el=$(ul);
     else if(e.key==='Backspace'&&!e.target.value){e.preventDefault();const li=e.target.closest('li'),prev=li.previousElementSibling;change((n,t,b)=>removeItem(n,li.dataset.id,t,b));ntFill(false);(prev?prev.querySelector('.itx'):$('#ntAdd')).focus()}});
   el.addEventListener('click',e=>{const x=e.target.closest('.x');if(!x)return;const id=x.closest('li').dataset.id;change((n,t,b)=>removeItem(n,id,t,b));ntFill(false);$('#ntAdd').focus()})}
 
+// moving a thing to another aisle: the list remembers it (for the two of you)
+$('#ntTodo').addEventListener('click',e=>{const b=e.target.closest('.aib');if(!b)return;const li=b.closest('li'),it=visibleItems(cur).todo.find(i=>i.id===li.dataset.id);if(!it)return;
+  openAisle(it.text,b.dataset.a,a=>{change((n,t,by)=>setAisle(n,it.text,a,t,by));ntFill(false);say($('#ntLive'),tr('{a} moved to {b}',{a:it.text,b:aisleName(a)}))})});
+$('#ntAis').onclick=()=>{change((n,t,b)=>edit(n,{aisles:!n.aisles},t,b));ntFill(false)};
+
 // ----- putting things in order: drag (a grip on items; hold a card), or the keyboard -----
 const GRIP='<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g></svg>';
 const moveItemTo=(id,above,below)=>{change((n,t,b)=>moveItem(n,id,above,below,t,b));ntFill(false)};
-sortable($('#ntTodo'),{item:'li[data-id]',handle:'.grip',lists:()=>[$('#ntTodo')],scroller:ntDlg,drop:moveItemTo,end:()=>ntFill(false)});
+sortable($('#ntTodo'),{item:'li[data-id]',handle:'.grip',can:()=>!(cur&&cur.aisles),lists:()=>[$('#ntTodo')],scroller:ntDlg,drop:moveItemTo,end:()=>ntFill(false)});
 // arrow keys on an item's grip move it a place up or down
 $('#ntTodo').addEventListener('keydown',e=>{const g=e.target.closest('.grip');if(!g||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
   const id=g.closest('li').dataset.id,{todo}=visibleItems(cur),k=todo.findIndex(i=>i.id===id),to=k+(e.key==='ArrowUp'?-1:1);if(to<0||to>=todo.length)return;

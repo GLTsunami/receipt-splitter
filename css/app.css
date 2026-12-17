@@ -912,3 +912,55 @@ dialog.drawdlg[open]{display:flex}
 .remc+.remc{margin-top:16px}
 .remc .acts{margin-top:10px}
 .gcbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 14px;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:var(--r,8px);background:var(--card)}
+
+/* ----- search everything ----- */
+.topr{justify-self:end;display:flex;gap:8px;align-items:center}
+.findb svg{color:var(--ink)}
+.findd .th{min-height:min(70vh,560px)}
+.fsrch{margin-top:12px}
+.fgrp{margin-top:16px}
+.fgrp h3{margin:0 0 4px;font-size:14px;color:var(--mute);font-weight:650}
+.fgrp h3 small{font-weight:500}
+.fgrp ul{list-style:none;margin:0;padding:0}
+.fres{display:flex;flex-direction:column;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 4px;font:inherit;color:inherit;cursor:pointer;min-height:48px}
+.fgrp li:first-child .fres{border-top:0}
+.fres:hover,.fres:focus-visible{background:var(--card2)}
+.fres b{font-weight:600;overflow-wrap:anywhere}
+.fres small{color:var(--mute);font-size:13.5px;overflow-wrap:anywhere}
+.fres:hover small,.fres:focus-visible small{color:var(--mute2)}
+.fmore{margin-top:2px}
+
+/* ----- price memory ----- */
+.pch{font-weight:600}
+.pch.up{color:var(--b)}
+.pch.down{color:var(--a)}
+.prl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+@media(min-width:900px){.prl{grid-template-columns:repeat(auto-fill,minmax(380px,1fr));align-items:start}}
+.prl li.empty{color:var(--mute)}
+.prr{background:var(--card);border:1px solid var(--line);border-radius:calc(var(--r,8px)*1.5)}
+.prr summary{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;min-height:52px;list-style:none}
+.prr summary::-webkit-details-marker{display:none}
+.prn{flex:1;min-width:0;display:flex;flex-direction:column}
+.prn b{font-weight:600;overflow-wrap:anywhere}
+.prn small{color:var(--mute);font-size:13.5px}
+.pmv{flex:none;font-size:13px;font-weight:650;padding:3px 9px;border-radius:99px;background:var(--soft);color:var(--ink)}
+.prd{padding:0 14px 12px;font-size:14.5px}
+.prd p{margin:6px 0}
+.prh{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--line)}
+.prh li{display:grid;grid-template-columns:7.5em 1fr auto;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
+.prh li span:first-child{color:var(--mute)}
+
+/* ----- shopping lists by aisle ----- */
+.ntais{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;min-height:40px;padding:6px 12px}
+.ntais svg{width:18px;height:18px}
+.ntais[aria-pressed=true]{background:var(--card2);border-color:var(--ink)}
+#ntTodo .agrp{display:block;padding:0;border:0}
+#ntTodo .agrp>ul{padding:0;margin:0}
+.aisleh{margin:12px 0 4px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute2)}
+#ntTodo .agrp:first-child .aisleh{margin-top:2px}
+.aib{flex:none;width:32px;height:32px;display:grid;place-items:center;border:0;background:none;color:var(--mute2);border-radius:var(--r,8px);cursor:pointer;padding:0}
+.aib svg{width:18px;height:18px}
+.aib:hover,.aib:focus-visible{background:var(--card2);color:var(--ink)}
+.aislel{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+.aisleb{min-height:44px;border:1px solid var(--line);border-radius:var(--r,8px);background:var(--bg);color:var(--ink);font:inherit;font-weight:600;text-align:left;padding:8px 12px;cursor:pointer}
+.aisleb[aria-pressed=true]{border-color:var(--ink);background:var(--card2)}

@@ -31,6 +31,8 @@ $('#mlShop').onclick=()=>{$('#mlMsg').textContent=addToShopping(daysIngredients(
 
 // ----- a meal's window -----
 const dlg=$('#ml');let at=null;
+// a meal found elsewhere (Search everything): its week shown, and its window open
+export function showMeal(id){const m=hubById(id);if(!m)return;week=monday(m.date);location.hash='#meals';renderMeals();openMeal(m.date,m.slot)}
 function openMeal(d,s){
   at={d,s};const m=mealOf(d,s);
   $('#mlH').textContent=tr('{s}, {d}',{s:slotName(s),d:fmtDay(d)});
