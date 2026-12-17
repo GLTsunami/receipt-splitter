@@ -49,15 +49,28 @@
 <link rel="modulepreload" href="js/ui/split.js">
 <link rel="modulepreload" href="js/ui/translate.js">
 <link rel="modulepreload" href="js/util.js">
+<link rel="modulepreload" href="js/engines/calendar.js">
+<link rel="modulepreload" href="js/engines/hub.js">
+<link rel="modulepreload" href="js/engines/shopping.js">
+<link rel="modulepreload" href="js/ui/calendar.js">
+<link rel="modulepreload" href="js/ui/chores.js">
+<link rel="modulepreload" href="js/ui/docs.js">
+<link rel="modulepreload" href="js/ui/event.js">
+<link rel="modulepreload" href="js/ui/hub.js">
+<link rel="modulepreload" href="js/ui/meals.js">
+<link rel="modulepreload" href="js/ui/more.js">
+<link rel="modulepreload" href="js/ui/reminders.js">
+<link rel="modulepreload" href="js/ui/shopping.js">
 </head>
 <body>
 <header class="top">
   <a class="brand" href="#home"><span class="logo" aria-hidden="true">R</span><span>Receipt splitter</span></a>
   <nav class="views" aria-label="Views"><span id="pill" aria-hidden="true"></span>
-    <a href="#home" data-v="home">Home</a>
-    <a href="#expenses" data-v="ledger">Expenses<i class="ndot" id="navNew" hidden><span class="vh">, new since you last looked</span></i> <small id="navBal"></small></a>
-    <a href="#split" data-v="split"><span class="tl">Split receipt</span><span class="ts">Split</span></a>
-    <a href="#notes" data-v="notes">Notes<i class="ndot" id="navNotesNew" hidden><span class="vh">, new since you last looked</span></i></a>
+    <a href="#home" data-v="home"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/></svg><span class="vt">Home</span></a>
+    <a href="#expenses" data-v="ledger"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M15.5 14.5h2"/></svg><span class="vt">Expenses<i class="ndot" id="navNew" hidden><span class="vh">, new since you last looked</span></i></span> <small id="navBal"></small></a>
+    <a href="#split" data-v="split"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2.5-1.6L13 21l-2.5-1.6L8 21l-2-1.3z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/></svg><span class="vt"><span class="tl">Split receipt</span><span class="ts">Split</span></span></a>
+    <a href="#notes" data-v="notes"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg><span class="vt">Notes<i class="ndot" id="navNotesNew" hidden><span class="vh">, new since you last looked</span></i></span></a>
+    <a href="#more" data-v="more"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span class="vt">More<i class="ndot" id="navMoreNew" hidden><span class="vh">, something due today</span></i></span></a>
   </nav>
   <button type="button" class="avatar" id="me" aria-haspopup="dialog" aria-label="Account and settings"><span id="meI"></span><i id="meDot" hidden></i></button>
 </header>
@@ -83,6 +96,10 @@
   </section>
   </div>
   <div class="hcol hcr">
+  <section class="card hweek">
+    <div class="chead"><h2>This week</h2><a href="#calendar" class="more">Calendar</a></div>
+    <ul class="agl" id="hWeek"></ul>
+  </section>
   <section class="card hnotes">
     <div class="chead"><h2>Notes</h2><a href="#notes" class="more">All notes</a></div>
     <ul class="hnl" id="hNotes"></ul>
@@ -93,6 +110,57 @@
     <ul class="hist" id="hist"></ul>
   </section>
   </div>
+</main>
+
+<main id="more" class="page" hidden>
+  <div class="phead"><h1>More</h1></div>
+  <div class="tools">
+    <a class="hact tool" href="#calendar"><span class="ic" aria-hidden="true"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span><b>Calendar</b><small id="tCal"></small></span></a>
+    <a class="hact tool" href="#chores"><span class="ic" aria-hidden="true"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.8-5"/></svg></span><span><b>Chores</b><small id="tCh"></small></span></a>
+    <a class="hact tool" href="#meals"><span class="ic" aria-hidden="true"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v18M5 3v5a2 2 0 0 0 4 0V3M17 21V3c-2.2 1.4-3.5 4-3.5 7.5V13H17"/></svg></span><span><b>Meals</b><small id="tMl"></small></span></a>
+    <a class="hact tool" href="#docs"><span class="ic" aria-hidden="true"><svg class="vi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M9 13h6"/></svg></span><span><b>Documents</b><small id="tDc"></small></span></a>
+  </div>
+  <section class="card remc">
+    <h2>Reminders</h2>
+    <p class="note" id="remS"></p>
+    <button type="button" class="ghost" id="remOn" hidden>Turn on reminders</button>
+  </section>
+</main>
+
+<main id="cal" class="page" hidden>
+  <div class="phead"><div><a href="#more" class="back">‹ More</a><h1>Calendar</h1></div><button type="button" class="btn acc" id="calNew">+ Event</button></div>
+  <div class="calwrap">
+    <section class="card calm" aria-labelledby="calM">
+      <div class="calhead"><button type="button" class="ghost sq" id="calPrev" aria-label="Previous month">‹</button><h2 id="calM"></h2><button type="button" class="ghost sq" id="calNext" aria-label="Next month">›</button><button type="button" class="ghost" id="calToday">Today</button></div>
+      <div class="calwd" id="calWd" aria-hidden="true"></div>
+      <div class="calgrid" id="calG"></div>
+    </section>
+    <div class="calside">
+      <section class="card"><div class="chead"><h2 id="calDayH"></h2><button type="button" class="ghost" id="calAddDay">+ Add<span class="vh"> an event on this day</span></button></div><ul class="agl" id="calDay"></ul></section>
+      <section class="card"><h2>Coming up</h2><ul class="agl" id="calUp"></ul></section>
+    </div>
+  </div>
+</main>
+
+<main id="chores" class="page" hidden>
+  <div class="phead"><div><a href="#more" class="back">‹ More</a><h1>Chores</h1></div><button type="button" class="btn acc" id="chNew">+ Chore</button></div>
+  <ul class="chl" id="chL"></ul>
+  <section class="card nempty" id="chEmpty" hidden><b>No chores yet</b><p class="note">Add the jobs that come back, like the bins or cleaning the bathroom. The app says whose turn it is and when each is due.</p></section>
+</main>
+
+<main id="meals" class="page" hidden>
+  <div class="phead"><div><a href="#more" class="back">‹ More</a><h1>Meals</h1></div></div>
+  <div class="calhead mlhead"><button type="button" class="ghost sq" id="mlPrev" aria-label="Previous week">‹</button><h2 id="mlW"></h2><button type="button" class="ghost sq" id="mlNext" aria-label="Next week">›</button><button type="button" class="ghost" id="mlNow">This week</button></div>
+  <ul class="mlweek" id="mlL"></ul>
+  <div class="acts mlacts"><button type="button" class="btn" id="mlShop">Add this week's ingredients to the shopping list</button></div>
+  <p class="note" id="mlMsg" aria-live="polite"></p>
+</main>
+
+<main id="docs" class="page" hidden>
+  <div class="phead"><div><a href="#more" class="back">‹ More</a><h1>Documents</h1></div><button type="button" class="btn acc" id="dcNew">+ Document</button></div>
+  <label class="srch nsrch" id="dcFind" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="dq" type="search" placeholder="Search documents" autocomplete="off" enterkeyhint="search" aria-label="Search documents"></label>
+  <ul class="dcl" id="dcL"></ul>
+  <section class="card nempty" id="dcEmpty" hidden><b>No documents yet</b><p class="note">Keep warranties, contracts, insurance and manuals here, with a photo. The app reminds you before one runs out.</p></section>
 </main>
 
 <main id="notes" class="page" hidden>
@@ -352,6 +420,60 @@
     <div id="edR" aria-live="polite"></div>
     <div class="thfoot edfoot"><button type="button" class="btn" id="edS">Save</button></div>
   </form>
+</dialog>
+<dialog id="ev" class="sheet" aria-labelledby="evH">
+  <form method="dialog" class="th">
+    <div class="thhead"><h2 id="evH">New event</h2><button class="x" type="button" id="evC" aria-label="Close">×</button></div>
+    <label class="fld"><span>What</span><input id="evT" maxlength="120" autocomplete="off" placeholder="Dentist, a birthday…"></label>
+    <div class="two"><label class="fld"><span>Day</span><input id="evD" type="date"></label><label class="fld"><span>Time (empty for all day)</span><input id="evTm" type="time"></label></div>
+    <div class="two"><label class="fld"><span>Repeats</span><select id="evR"></select></label><label class="fld"><span>For</span><select id="evW"></select></label></div>
+    <label class="fld"><span>Reminder</span><select id="evRm"></select></label>
+    <label class="fld"><span>Notes</span><textarea id="evN" rows="2" maxlength="2000"></textarea></label>
+    <p class="ferr" id="evE" aria-live="polite"></p>
+    <div class="thfoot edfoot"><button type="button" class="ghost" id="evDel">Delete</button><button type="button" class="btn" id="evS">Save</button></div>
+  </form>
+</dialog>
+<dialog id="ch" class="sheet" aria-labelledby="chH">
+  <form method="dialog" class="th">
+    <div class="thhead"><h2 id="chH">New chore</h2><button class="x" type="button" id="chC" aria-label="Close">×</button></div>
+    <label class="fld"><span>What</span><input id="chT" maxlength="120" autocomplete="off" placeholder="Take the bins out, clean the bathroom…"></label>
+    <div class="two"><label class="fld"><span>Every</span><input id="chEv" type="number" inputmode="numeric" min="1" max="365" value="1"></label><label class="fld"><span>Days, weeks or months</span><select id="chU"></select></label></div>
+    <div class="two"><label class="fld"><span>Who does it</span><select id="chW"></select></label><label class="fld"><span>Next due</span><input id="chD" type="date"></label></div>
+    <label class="opt"><input type="checkbox" id="chRm"><span>Remind on the day<small>Only the person whose turn it is</small></span></label>
+    <p class="note" id="chLast"></p>
+    <p class="ferr" id="chE" aria-live="polite"></p>
+    <div class="thfoot edfoot"><button type="button" class="ghost" id="chDel">Delete</button><button type="button" class="btn" id="chS">Save</button></div>
+  </form>
+</dialog>
+<dialog id="ml" class="sheet" aria-labelledby="mlH">
+  <form method="dialog" class="th">
+    <div class="thhead"><h2 id="mlH">Dinner</h2><button class="x" type="button" id="mlC" aria-label="Close">×</button></div>
+    <label class="fld"><span>Meal</span><input id="mlT" maxlength="120" autocomplete="off" list="mlPast" placeholder="Pasta, soup, fish…"></label>
+    <datalist id="mlPast"></datalist>
+    <label class="fld"><span>Ingredients (one a line)</span><textarea id="mlI" rows="5" maxlength="2000"></textarea></label>
+    <p class="note" id="mlM" aria-live="polite"></p>
+    <div class="thfoot edfoot"><button type="button" class="ghost" id="mlDel">Clear</button><button type="button" class="ghost" id="mlAdd">Add to shopping list</button><button type="button" class="btn" id="mlS">Save</button></div>
+  </form>
+</dialog>
+<dialog id="dc" class="sheet" aria-labelledby="dcH">
+  <form method="dialog" class="th">
+    <div class="thhead"><h2 id="dcH">New document</h2><button class="x" type="button" id="dcC" aria-label="Close">×</button></div>
+    <label class="fld"><span>Name</span><input id="dcT" maxlength="120" autocomplete="off" placeholder="Fridge warranty, home insurance…"></label>
+    <div class="two"><label class="fld"><span>Kind</span><select id="dcK"></select></label><label class="fld"><span>Runs out on (if it does)</span><input id="dcX" type="date"></label></div>
+    <label class="fld"><span>Remind before it runs out</span><select id="dcR"></select></label>
+    <div class="fld"><span>Pictures</span><div class="dcpics" id="dcP"></div><button type="button" class="ghost" id="dcAdd">+ Add a photo</button><input id="dcF" type="file" accept="image/*" multiple hidden></div>
+    <label class="fld"><span>Notes (shop, policy number, where the paper is…)</span><textarea id="dcN" rows="3" maxlength="4000"></textarea></label>
+    <p class="note" id="dcM" aria-live="polite"></p>
+    <div class="thfoot edfoot"><button type="button" class="ghost" id="dcDel">Delete</button><button type="button" class="btn" id="dcS">Save</button></div>
+  </form>
+</dialog>
+<dialog id="shop" class="sheet" aria-labelledby="shopH">
+  <div class="th">
+    <div class="thhead"><h2 id="shopH">Bought from your list?</h2><button class="x" type="button" id="shopC" aria-label="Close">×</button></div>
+    <p class="note">This receipt seems to have these things from your shopping list. Tick them off?</p>
+    <div class="shopl" id="shopL"></div>
+    <div class="thfoot edfoot"><button type="button" class="ghost" id="shopN">Not now</button><button type="button" class="btn" id="shopY">Tick them off</button></div>
+  </div>
 </dialog>
 <div id="toast" role="status"><span id="toastT"></span><button id="toastU" type="button">Undo</button></div>
 

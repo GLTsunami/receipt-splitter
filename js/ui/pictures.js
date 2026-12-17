@@ -3,7 +3,7 @@
 import {cleanRc, picOf, rcOfEntry} from '../engines/ledger.js';
 import {DAY, PIC_KEEP, PICS} from '../engines/pics.js';
 import {tr} from '../lang.js';
-import {LG, NOTES, S, synced} from '../state.js';
+import {HUB, LG, NOTES, S, synced} from '../state.js';
 import {toast} from './feedback.js';
 import {$, withTimeout} from '../util.js';
 
@@ -58,6 +58,8 @@ export async function tidyPics(){
     const noteMedia=new Set(),noteGone=new Set();
     for(const n of NOTES.list)for(const m of n.media||[]){const off=n.deleted||m.x,since=Math.max(m.u||0,n.deleted?(n.t&&n.t.deleted)||0:0);
       if(!off||now-since<2*DAY)noteMedia.add(m.id);else noteGone.add(m.id)}
+    // a document's photos (js/ui/docs.js): the same, while the document is there
+    for(const d of HUB.list)if(d.kind==='doc')for(const p of d.pics||[]){if(!d.deleted||now-((d.t&&d.t.deleted)||0)<2*DAY)noteMedia.add(p.id);else noteGone.add(p.id)}
     for(const id of noteMedia)keep.add(id);
     // deleted (past the time to undo) or more than a year old
     const expired=e=>(e.deleted&&now-(e.updated||0)>2*DAY)||e.date<cut;

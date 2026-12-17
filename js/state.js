@@ -1,5 +1,6 @@
 // The app's saved state: the open receipt and settings (S), the expense list (LG) and the sync
 // status (SYNC). Each is one object for the whole app, changed in place, never replaced.
+import {cleanRecord} from './engines/hub.js';
 import {unseen} from './engines/ledger.js';
 import {cleanNote} from './engines/notes.js';
 import {sample} from './engines/receipt.js';
@@ -61,6 +62,13 @@ export const nsave=()=>{try{localStorage.setItem(NKEY,JSON.stringify(NOTES))}cat
 // the notes on this device belong to one shared list, as the expenses do
 export const clearNotes=()=>{NOTES.list=[];nsave()};
 export const pushNote=n=>{if(synced()&&RSSync.putNote)RSSync.putNote(n)};
+// ----- the home hub's shared things: calendar, chores, meals, documents (engine js/engines/hub.js) -----
+const HKEY='receipt-splitter-hub';
+export const HUB={list:[]};
+try{const g=JSON.parse(localStorage.getItem(HKEY)||'null');if(g&&Array.isArray(g.list))HUB.list=g.list.map(cleanRecord).filter(Boolean)}catch(e){}
+export const hsave=()=>{try{localStorage.setItem(HKEY,JSON.stringify(HUB))}catch(e){toast(tr('Couldn\'t save on this device: storage is full or blocked'),false)}};
+export const clearHub=()=>{HUB.list=[];hsave()};
+export const pushHub=r=>{if(synced()&&RSSync.putHub)RSSync.putHub(r)};
 // the other person's new and changed notes since this phone last opened the notes
 const SEENNK='receipt-splitter-seen-notes',seenN={at:0};
 try{seenN.at=+localStorage.getItem(SEENNK)||0}catch(e){}

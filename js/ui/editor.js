@@ -7,6 +7,7 @@ import {efmt, fnum, LG, live, lsave, nm, persistOnce, push, S, save, stamp, SYNC
 import {renderLedger, runRepeats} from './expenses.js';
 import {toast} from './feedback.js';
 import {loadPic, setPic, showPic, showThumb, upPic} from './pictures.js';
+import {offerShopping} from './shopping.js';
 import {renderTotals, showRc, sig} from './split.js';
 import {$, esc, pnum, r2, today, uid} from '../util.js';
 
@@ -160,7 +161,9 @@ $('#edS').onclick=()=>{
   if(rec.type==='expense'&&ED.pic&&picOf(e)!==ED.pic)setPic(e,ED.pic);     // a picture added before saving
   stamp(e);lsave();push(e);persistOnce();edDlg.close();runRepeats();renderLedger();
   if(picOf(e))upPic(picOf(e)).catch(()=>{});      // its picture, to the shared list
-  if(ED.fromReceipt){S.receipt.savedId=e.id;S.receipt.base=sig();delete S.receipt.sample;save();renderTotals();toast(tr(ED.id?'Saved expense updated':'Added to expenses'),()=>{location.hash='expenses'},tr('View'))}
+  if(ED.fromReceipt){S.receipt.savedId=e.id;S.receipt.base=sig();delete S.receipt.sample;save();renderTotals();toast(tr(ED.id?'Saved expense updated':'Added to expenses'),()=>{location.hash='expenses'},tr('View'))
+    // what it bought that's still on the shopping list: tick it off? (a new receipt only)
+    if(!ED.id)offerShopping(S.receipt.items.map(i=>i.name))}
   else if(!$('#split').hidden)toast(tr(rec.type==='payment'?'Payment recorded':ED.id?'Expense updated':'Expense added'),()=>{location.hash='expenses'},tr('View'));
   else toast(tr(rec.type==='payment'?'Payment recorded':ED.id?'Expense updated':'Expense added'),false);
 };

@@ -34,9 +34,10 @@ async function keep(blob){
 }
 
 // ----- making them -----
-export async function imageMedia(file){
-  if(!file||!/^image\//.test(file.type)){tell(tr('That file isn\'t a picture.'));return null}
-  const r=await makeImage(file);if(!r){tell(tr('That picture couldn\'t be read.'));return null}
+// (say: where to put a message; the note window's by default)
+export async function imageMedia(file,say=tell){
+  if(!file||!/^image\//.test(file.type)){say(tr('That file isn\'t a picture.'));return null}
+  const r=await makeImage(file);if(!r){say(tr('That picture couldn\'t be read.'));return null}
   return {id:await keep(r.blob),kind:'image',type:r.blob.type,w:r.w,h:r.h};
 }
 export async function drawingMedia(canvas){

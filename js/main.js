@@ -5,8 +5,14 @@ import {S, TOUR} from './state.js';
 import {renderAccount} from './ui/account.js';
 import {runRepeats} from './ui/expenses.js';
 import {showErr, toast} from './ui/feedback.js';
+import './ui/calendar.js';
+import './ui/docs.js';
+import {renderHub} from './ui/hub.js';
 import {later} from './ui/later.js';
+import './ui/meals.js';
+import './ui/more.js';
 import {renderNotes} from './ui/notes.js';
+import {startReminders} from './ui/reminders.js';
 import {route} from './ui/router.js';
 import {handle, renderAll, sig} from './ui/split.js';
 import {translatePage} from './ui/translate.js';
@@ -32,6 +38,11 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
 if(S.receipt.savedId&&!S.receipt.base)S.receipt.base=sig();
 renderAll();
 renderNotes();
+// the home hub's pages (calendar, chores, meals, documents), drawn again when the app comes back on a new day
+renderHub();
+let hubDay=new Date().toDateString();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&new Date().toDateString()!==hubDay){hubDay=new Date().toDateString();renderHub()}});
+startReminders();
 route();
 renderAccount();
 // the very first time, show what the app does

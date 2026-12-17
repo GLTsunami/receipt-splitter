@@ -14,8 +14,9 @@ Live at https://gltsunami.github.io/receipt-splitter/ (GitHub Pages from `main`)
 Used on phones (mainly Android) and on PC.
 
 It is growing into the couple's **home hub**: a set of everyday tools in one app. Expenses and receipts
-came first; shared notes and lists (a shopping list) next. More tools will follow: give each its own page
-(a tab), engine, `js/ui/` module, Home card, tests and Portuguese, the way notes are built.
+came first; shared notes and lists (a shopping list) next; then a calendar, chores, a meal planner and
+home documents (under the More tab). More tools will follow: give each its own page, engine, `js/ui/`
+module, a place on Home or More, tests and Portuguese, the way these are built.
 
 ## Rules that are not up for change
 
@@ -57,13 +58,16 @@ came first; shared notes and lists (a shopping list) next. More tools will follo
   a classic script in `<head>` so it applies before the page draws.
 - `js/`: the app as ES modules, no build step (browsers load them as they are). `js/main.js` starts it.
   - `js/engines/`: the logic, with no page or storage access, so it can be tested in Node:
-    `receipt.js` (reading receipts), `split.js` (`calc(R,o)`), `notes.js` (notes and lists, merging), `ledger.js` (balance, categories, monthly
+    `receipt.js` (reading receipts), `split.js` (`calc(R,o)`), `notes.js` (notes and lists, merging), `hub.js` (the home hub's
+    records), `calendar.js` (dates, repeats, chores due, documents, agenda, reminders), `shopping.js` (receipt and list matching,
+    meals), `ledger.js` (balance, categories, monthly
     copies, item memory, checking outside data), `splitwise.js` (CSV import), `export.js` (backup file and spreadsheet), `files.js` (pdf.js,
     Tesseract, the receipt picture; browser only), `pics.js` (the IndexedDB picture store).
   - `js/state.js`: `S`, `LG`, `SYNC` and saving. Each is one object, changed in place and never
     replaced (an imported binding can't be reassigned).
   - `js/ui/`: one module per page or window (`split`, `expenses`, `home`, `notes`, `editor`, `account`, `welcome`,
-    `backup`, `splitwise`, `router`, `theme-picker`, `pictures`, `feedback`).
+    `backup`, `splitwise`, `router`, `theme-picker`, `pictures`, `feedback`; the hub: `hub`, `more`, `calendar`, `event`,
+    `chores`, `meals`, `docs`, `shopping`, `reminders`).
   - `js/ui/later.js`: the windows that load on first use (see Start-up speed below).
   - `js/lang.js`: the language in use (`LANG`), `tr()` and `LOC`; `js/lang/pt.js`: the Portuguese
     dictionary; `js/engines/i18n.js`: the translation engine; `js/ui/translate.js`: puts the text of
@@ -180,6 +184,32 @@ came first; shared notes and lists (a shopping list) next. More tools will follo
   Choosing several notes: "Select" on the Notes page; a tap then chooses a card instead of opening it (the
   pins give way to a tick), a bar shows how many, "Select all" and Delete (one undo brings them all back;
   `setDeleted` in the engine). Done, Escape or leaving the page stops it. No dragging meanwhile.
+- **Home hub tools** (More tab, `#more`: Calendar `#calendar`, Chores `#chores`, Meals `#meals`, Documents `#docs`).
+  All four keep their things in one list of records (`js/engines/hub.js`): `{id,kind:'event'|'chore'|'meal'|'doc',
+  created,updated,by,deleted,t,...}` with each kind's fields in `SCHEMA` (cleaned on the way in). `t` holds when each
+  field changed and `mergeRecord` keeps the newest of each, like notes. Saved in localStorage `receipt-splitter-hub`,
+  synced in Firestore `households/{hid}/hub` (`ui/hub.js`: `addRecord`, `editRecord`, `removeRecord` with undo,
+  `applyHub`; pages register with `onHub` and draw again on any change). Backups include them.
+  Event: title, date, time ('' all day), repeat (day, week, month: same day or the month's last, year), who ('' both),
+  remind ('', at, 10m, 1h, 1d), note. Chore: every N days/weeks/months, turn (alt takes turns: the other one after each
+  time; any; a; b), start (first due, or a new due day set by hand), last and lastBy (Done), remind. Next due = last +
+  interval. Meal: one per day and slot (lunch, dinner), id `mealId(day,slot)` so both phones fill the same one; title
+  and ingredients (one a line); a meal's name made before brings its ingredients. Document: title, kind, expires,
+  remind (days before), note, pics (photos kept like note pictures; `tidyPics` keeps them while the document exists).
+  `agenda()` puts events, chores due (late ones on today) and documents running out in one list: the Calendar page
+  (month grid, the chosen day, the next 30 days) and the "This week" card on Home. The More tab gets a dot when a chore
+  or an event is due today.
+  Reminders (`ui/reminders.js`, `reminders()` in the engine; keys are the same on both phones and each time): checked
+  every minute while the app is open, shown as notifications once allowed (More page), else as a message. The next
+  week's go into the cache `receipt-splitter-reminders`, and `sw.js` shows due ones on `periodicsync` (an installed
+  app, when the phone allows it, about once or twice a day), so a closed app's reminder can come late. A notification
+  only goes to whoever it is for (an event's who, the chore's turn).
+  Shopping list links (`engines/shopping.js`, `ui/shopping.js`): after a new receipt is added to the expenses, the
+  items still to buy on any list that its lines seem to have bought (every word of the item in one line; receipt
+  abbreviations and plurals allowed) are offered to tick off. Meals' ingredients go to the shopping list (`shoppingList`:
+  one called Shopping list or Compras, else the first pinned list, else a new one), leaving out those already on it.
+  Navigation: on phones the tabs are a bar at the bottom with icons (Home, Expenses, Split, Notes, More); `#mini` and
+  the toast sit above it. On wider screens the same five are the tabs at the top.
 - **New since you last looked:** `unseen(entries,me,since)` (ledger engine) finds the entries the other
   person added or changed (by `by`, the last one to save it) after `seen.at` (localStorage
   `receipt-splitter-seen`, started at the first run so older history isn't news). Home shows a line,

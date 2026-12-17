@@ -40,6 +40,8 @@ const entries = () => collection(db, 'households', hid, 'entries');
 const pics = () => collection(db, 'households', hid, 'pics');
 // Shared notes and lists: their own collection, merged item by item on the app's side (js/engines/notes.js).
 const notes = () => collection(db, 'households', hid, 'notes');
+// The home hub's things (calendar, chores, meals, documents): one collection, merged field by field by the app.
+const hub = () => collection(db, 'households', hid, 'hub');
 const toB64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 const fromB64 = (s, type) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type }); };
 
@@ -111,6 +113,9 @@ function use(h) {
   if (A.applyNotes) unsub.push(onSnapshot(notes(), snap => {
     A.applyNotes(snap.docs.map(d => ({ ...d.data(), id: d.id })), !snap.metadata.fromCache);
   }, e => { if (e && e.code === 'permission-denied' && A.notesBlocked) A.notesBlocked(); else status({ error: errText(e) }); }));
+  if (A.applyHub) unsub.push(onSnapshot(hub(), snap => {
+    A.applyHub(snap.docs.map(d => ({ ...d.data(), id: d.id })), !snap.metadata.fromCache);
+  }, e => { if (e && e.code === 'permission-denied' && A.hubBlocked) A.hubBlocked(); else status({ error: errText(e) }); }));
 }
 
 function pushLocal(remote) {
@@ -176,6 +181,7 @@ window.RSSync = {
   getPic: async id => { if (!hid) return null; const s = await getDoc(doc(pics(), id)); if (!s.exists()) return null; const d = s.data(); return fromB64(d.data, d.type); },
   delPic: async id => { if (hid) await deleteDoc(doc(pics(), id)); },
   putNote: n => { if (hid) setDoc(doc(notes(), n.id), clean(n)).catch(e => { if (e && e.code === 'permission-denied' && A.notesBlocked) A.notesBlocked(); else status({ error: errText(e) }); }); },
+  putHub: r => { if (hid) setDoc(doc(hub(), r.id), clean(r)).catch(e => { if (e && e.code === 'permission-denied' && A.hubBlocked) A.hubBlocked(); else status({ error: errText(e) }); }); },
   setNames: names => { if (!hid) return; clearTimeout(namesTimer);
     namesTimer = setTimeout(() => updateDoc(doc(db, 'households', hid), { names }).catch(e => status({ error: errText(e) })), 800); }
 };
