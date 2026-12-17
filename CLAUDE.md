@@ -280,7 +280,8 @@ module, a place on Home or More, tests and Portuguese, the way these are built.
   (`#split`: list of receipts, saved ones folded by default, totals panel, mobile bottom bar with
   "Add to expenses"). Page changes slide with View Transitions, with a fallback when they can't run.
   Anything fixed or sticky (the Split bottom bar `#mini`, the Expenses search bar `.find`) has its own
-  `view-transition-name` and slides with its page; a blur (`backdrop-filter`) is switched off while a
+  `view-transition-name` and slides with its page; going back (leftwards) puts the class `back` on `<html>` for the
+  slide, so never style a class called `back` (the tool pages' "‹ More" link is `.backl`); a blur (`backdrop-filter`) is switched off while a
   slide runs, or it leaves a blurred strip over the incoming page.
   The expense window shows a receipt's items first, tucks the ways of splitting behind "Change" when it
   is split by items, and keeps Delete in the "⋯" menu, away from Save.

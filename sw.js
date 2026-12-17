@@ -1,6 +1,6 @@
 ﻿// Saves the whole app on the device so it works with no internet.
 // Bump VERSION whenever any file changes, so devices pick up the new copy.
-const VERSION = 'receipt-splitter-v38';
+const VERSION = 'receipt-splitter-v39';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'icons/split.png', 'icons/add.png', 'icons/list.png',

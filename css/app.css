@@ -806,8 +806,8 @@ dialog.drawdlg[open]{display:flex}
 /* ----- More, and the tools' pages ----- */
 .tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:16px}
 .tool .ic svg{width:26px;height:26px;display:block}
-.back{display:inline-flex;align-items:center;min-height:28px;color:var(--mute);text-decoration:none;font-size:14.5px;font-weight:600}
-.back:hover{color:var(--ink)}
+.backl{display:inline-flex;align-items:center;min-height:28px;color:var(--mute);text-decoration:none;font-size:14.5px;font-weight:600}
+.backl:hover{color:var(--ink)}
 .remc h2{margin:0 0 6px;font-size:18px}
 .fld select,.fld textarea{width:100%;border:1px solid var(--line);border-radius:var(--r,8px);background:var(--bg);color:var(--ink);padding:9px 12px;font:inherit;font-size:16px;min-height:44px}
 .fld textarea{resize:vertical}
