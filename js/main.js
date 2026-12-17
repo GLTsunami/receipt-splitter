@@ -1,14 +1,13 @@
 // Starts the app: offline install, the first drawing of each page, the tour, monthly expenses and
 // a file shared into the app. Loaded as a module by index.html; sync.js loads after it.
-import {S} from './state.js';
+import {S, TOUR} from './state.js';
 import {renderAccount} from './ui/account.js';
 import {runRepeats} from './ui/expenses.js';
 import {showErr, toast} from './ui/feedback.js';
+import {later} from './ui/later.js';
 import {route} from './ui/router.js';
 import {handle, renderAll, sig} from './ui/split.js';
-import {needNames, openNames, openTour, TOUR} from './ui/welcome.js';
 import {$} from './util.js';
-import './ui/backup.js';
 
 // ---------- offline install ----------
 const off=$('#off');
@@ -29,8 +28,10 @@ renderAll();
 route();
 renderAccount();
 // the very first time, show what the app does
+// (the tour and the names window load only when needed: names still the defaults means not asked yet)
 try{if(/^#join-/.test(location.hash))localStorage.setItem(TOUR,'1');     // someone joining with an invite: no tour
-  if(!localStorage.getItem(TOUR))openTour();else if(needNames())setTimeout(()=>{if(needNames()&&!document.querySelector('dialog[open]'))openNames()},900)}catch(e){}
+  if(!localStorage.getItem(TOUR))later.welcome().then(m=>m.openTour());
+  else if(S.names.a==='Me'&&S.names.b==='Partner')later.welcome().then(m=>{if(m.needNames())setTimeout(()=>{if(m.needNames()&&!document.querySelector('dialog[open]'))m.openNames()},900)})}catch(e){}
 // monthly expenses due since the app was last open; a file shared to the app from another one
 runRepeats();
 (async()=>{if(location.hash!=='#split-shared'||!('caches' in window))return;

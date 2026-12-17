@@ -19,6 +19,23 @@
 "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js":"./vendor/firebase/firebase-firestore.js"}}</script>
 <script src="js/theme.js"></script>
 <link rel="stylesheet" href="css/app.css">
+<!-- the modules js/main.js needs to start, fetched at once instead of one import at a time (npm test checks this list) -->
+<link rel="modulepreload" href="js/engines/files.js">
+<link rel="modulepreload" href="js/engines/ledger.js">
+<link rel="modulepreload" href="js/engines/pics.js">
+<link rel="modulepreload" href="js/engines/receipt.js">
+<link rel="modulepreload" href="js/engines/split.js">
+<link rel="modulepreload" href="js/state.js">
+<link rel="modulepreload" href="js/ui/account.js">
+<link rel="modulepreload" href="js/ui/editor.js">
+<link rel="modulepreload" href="js/ui/expenses.js">
+<link rel="modulepreload" href="js/ui/feedback.js">
+<link rel="modulepreload" href="js/ui/home.js">
+<link rel="modulepreload" href="js/ui/later.js">
+<link rel="modulepreload" href="js/ui/pictures.js">
+<link rel="modulepreload" href="js/ui/router.js">
+<link rel="modulepreload" href="js/ui/split.js">
+<link rel="modulepreload" href="js/util.js">
 </head>
 <body>
 <header class="top">

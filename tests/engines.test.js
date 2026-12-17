@@ -3,8 +3,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {parseReceipt, sample, fixDigits} from '../js/engines/receipt.js';
 import {calc} from '../js/engines/split.js';
-import {balance, guessCat, catOf, dueCopies, applyMemory, cleanEntry, cleanRc, rcOfEntry, picOf} from '../js/engines/ledger.js';
+import {balance, guessCat, catOf, dueCopies, applyMemory, cleanEntry, cleanRc, rcOfEntry, picOf, mergeEntries} from '../js/engines/ledger.js';
 import {parseSplitwise, swEntries} from '../js/engines/splitwise.js';
+import {backupOf, csvOf} from '../js/engines/export.js';
 import {norm, pnum, r2} from '../js/util.js';
 
 const SET={pct:50,savings:true,basis:'paid'};
@@ -91,6 +92,24 @@ test('Splitwise export: expenses and debts paid back', ()=>{
   assert.equal(r.list.length,2);
   assert.deepEqual([r.list[0].type,r.list[0].cat,r.list[0].owe.b],['expense','groc',10]);
   assert.deepEqual([r.list[1].type,r.list[1].from,r.list[1].amount],['payment','b',5]);
+});
+
+test('a backup merges by id: new ones added, newer changes win, bad ones skipped', ()=>{
+  const list=[exp('1',{updated:5}),exp('2',{updated:5,desc:'kept'})];
+  const r=mergeEntries(list,[exp('1',{updated:9,desc:'newer'}),exp('2',{updated:1,desc:'older'}),exp('3'),{id:'bad'}]);
+  assert.deepEqual([r.add,r.upd,r.skip],[1,1,1]);
+  assert.deepEqual(list.map(e=>e.desc),['newer','kept','x']);
+});
+
+test('spreadsheet: live entries oldest first, formulas made harmless', ()=>{
+  const nm=w=>w==='a'?'Ana':'Rui';
+  const csv=csvOf([exp('2',{date:'2026-10-02',desc:'=SUM(A1)'}),exp('1',{date:'2026-10-01',desc:'Pão'}),exp('3',{deleted:true})],nm);
+  const rows=csv.replace('\ufeff','').split('\r\n');
+  assert.equal(rows.length,3);
+  assert.match(rows[0],/"Ana share","Rui share"$/);
+  assert.match(rows[1],/^"2026-10-01","Expense","Pão"/);
+  assert.match(rows[2],/"'=SUM\(A1\)"/);
+  assert.equal(JSON.parse(backupOf([exp('1')],{a:'Ana',b:'Rui'})).entries.length,1);
 });
 
 test('helpers', ()=>{

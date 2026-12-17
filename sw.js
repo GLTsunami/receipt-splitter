@@ -1,13 +1,13 @@
 ﻿// Saves the whole app on the device so it works with no internet.
 // Bump VERSION whenever any file changes, so devices pick up the new copy.
-const VERSION = 'receipt-splitter-v23';
+const VERSION = 'receipt-splitter-v24';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'css/app.css',
-  'js/engines/files.js', 'js/engines/ledger.js', 'js/engines/pics.js', 'js/engines/receipt.js',
+  'js/engines/export.js', 'js/engines/files.js', 'js/engines/ledger.js', 'js/engines/pics.js', 'js/engines/receipt.js',
   'js/engines/split.js', 'js/engines/splitwise.js', 'js/main.js', 'js/state.js',
   'js/theme.js', 'js/ui/account.js', 'js/ui/backup.js', 'js/ui/editor.js',
-  'js/ui/expenses.js', 'js/ui/feedback.js', 'js/ui/home.js', 'js/ui/pictures.js',
+  'js/ui/expenses.js', 'js/ui/feedback.js', 'js/ui/home.js', 'js/ui/later.js', 'js/ui/pictures.js',
   'js/ui/router.js', 'js/ui/split.js', 'js/ui/splitwise.js', 'js/ui/theme-picker.js',
   'js/ui/welcome.js', 'js/util.js',
   'sync.js', 'firebase-config.js',

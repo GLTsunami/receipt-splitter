@@ -2,7 +2,7 @@
 import {balance} from '../engines/ledger.js';
 import {parseSplitwise, swEntries} from '../engines/splitwise.js';
 import {efmt, LG, live, lsave, nm, persistOnce, push, S, save, stamp, synced} from '../state.js';
-import {menuDlg, renderAccount} from './account.js';
+import {renderAccount} from './account.js';
 import {renderLedger} from './expenses.js';
 import {toast} from './feedback.js';
 import {renderAll, renderTotals} from './split.js';
@@ -43,7 +43,6 @@ function swRender(){
     ${fresh.length?`<ul class="swfew">${fresh.slice().sort((x,y)=>y.date.localeCompare(x.date)).slice(0,4).map(e=>`<li><span>${esc(e.type==='payment'?`${e.from==='a'?A:B} paid ${e.from==='a'?B:A}`:e.desc)}</span><span>${esc(efmt(e.amount))}</span></li>`).join('')}${fresh.length>4?`<li><span>and ${fresh.length-4} more</span><span></span></li>`:''}</ul>`:''}`;
   go.textContent=fresh.length?`Import ${fresh.length} entr${fresh.length===1?'y':'ies'}`:'Nothing new to import';go.disabled=!fresh.length;
 }
-$('#swB').onclick=()=>{menuDlg.close();swOpen()};
 $('#swC').onclick=()=>swDlg.close();
 $('#swAgain').onclick=()=>$('#swF').click();
 $('#swF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;

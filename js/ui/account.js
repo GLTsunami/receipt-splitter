@@ -3,9 +3,9 @@ import {balance, cleanEntry} from '../engines/ledger.js';
 import {clearLedger, efmt, LG, live, lsave, nm, S, save, SYNC, synced} from '../state.js';
 import {balText, renderLedger, runRepeats} from './expenses.js';
 import {toast} from './feedback.js';
+import {later} from './later.js';
 import {tidyPics} from './pictures.js';
 import {renderAll, renderTotals} from './split.js';
-import {TH} from './theme-picker.js';
 import {$, esc, r2} from '../util.js';
 
 let onbKey='';
@@ -45,7 +45,7 @@ export function renderAccount(){
   $('#naL').textContent=synced()&&s.me?(s.me==='a'?'You':'Your partner'):'First person';
   $('#nbL').textContent=synced()&&s.me?(s.me==='b'?'You':'Your partner'):'Second person';
   $('#mPeople').textContent=synced()?'Shared with your partner: a name changed here changes on both phones.':'The two people splitting, as shown everywhere in the app.';
-  $('#mTheme').textContent=TH.state.id==='custom'?'Your own colours':TH.theme(TH.state).name;
+  const TH=window.RSTheme;$('#mTheme').textContent=TH.state.id==='custom'?'Your own colours':TH.theme(TH.state).name;
   // a reminder on the home and expenses pages until sharing is set up
   const ban=s.state==='signedout'?['Share expenses with your partner','Sign in and you both see the same list, updated live. It keeps working without internet.','Sign in']
     :s.state==='nohousehold'?['Finish setting up sharing','Start a shared list, or join your partner\'s with their invite.','Continue']
@@ -55,7 +55,7 @@ export function renderAccount(){
 }
 
 // ----- welcome: sign in, start or join the shared list, invite the partner -----
-export const onbDlg=$('#onb'),menuDlg=$('#menu');
+const onbDlg=$('#onb'),menuDlg=$('#menu');
 function openOnb(){onbKey='';renderOnb();if(!onbDlg.open)onbDlg.showModal()}
 function onbHTML(){
   const s=SYNC,err=s.error?`<p class="err" role="alert">${esc(s.error)}</p>`:'',note=s.note?`<p>${esc(s.note)}</p>`:'';
@@ -123,6 +123,15 @@ async function act(e){const b=e.target.closest('[data-act]');if(!b)return;const 
 for(const id of ['#onb','#menu','#hBan','#lBan'])$(id).addEventListener('click',act);
 for(const d of [onbDlg,menuDlg])d.addEventListener('click',e=>{if(e.target===d)d.close()});
 $('#me').onclick=()=>{renderAccount();menuDlg.showModal()};
+// menu items for windows that load when first opened
+const fromMenu=(load,fn)=>()=>{menuDlg.close();later[load]().then(m=>m[fn]())};
+$('#swB').onclick=fromMenu('splitwise','swOpen');
+$('#themeBtn').onclick=fromMenu('theme','openTheme');
+$('#tourBtn').onclick=fromMenu('welcome','openTour');
+$('#expB').onclick=()=>later.backup().then(m=>m.exportBackup());
+$('#csvB').onclick=()=>later.backup().then(m=>m.exportCsv());
+$('#impB').onclick=()=>$('#impF').click();
+$('#impF').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)later.backup().then(m=>m.importBackup(f))};
 $('#menuC').onclick=()=>menuDlg.close();
 $('#mOut').onclick=async()=>{
   if(SYNC.pending&&!confirm('Some changes haven\'t reached the shared list yet, because there\'s no internet. If you sign out now they\'ll be lost. Sign out anyway?'))return;

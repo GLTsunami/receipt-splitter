@@ -1,10 +1,10 @@
 // First run: the tour and the names window.
-import {nm, S, synced} from '../state.js';
-import {maybeOnb, menuDlg} from './account.js';
+import {nm, S, synced, TOUR} from '../state.js';
+import {maybeOnb} from './account.js';
 import {$, calm} from '../util.js';
 
 // ----- first-time tour -----
-export const tourDlg=$('#tour'),slides=$('#slides'),TOUR='receipt-splitter-tour';
+const tourDlg=$('#tour'),slides=$('#slides');
 const tourN=()=>slides.children.length,tourAt=()=>Math.round(slides.scrollLeft/(slides.clientWidth||1));
 export function openTour(){
   for(const el of tourDlg.querySelectorAll('[data-n]'))el.textContent=nm(el.dataset.n);
@@ -53,4 +53,3 @@ $('#nmF').addEventListener('submit',e=>{e.preventDefault();const a=$('#nmA').val
   window.RSApp.setNames({a,b});if(synced())RSSync.setNames({...S.names});namesDone()});
 $('#nmSkip').onclick=namesDone;
 nmDlg.addEventListener('close',()=>{try{localStorage.setItem(NAMESK,'1')}catch(e){}setTimeout(maybeOnb,250)});
-$('#tourBtn').onclick=()=>{menuDlg.close();openTour()};

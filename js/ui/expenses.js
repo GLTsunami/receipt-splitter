@@ -4,9 +4,9 @@ import {efmt, fnum, LG, live, lsave, nm, push, SYNC, synced} from '../state.js';
 import {openEd} from './editor.js';
 import {toast} from './feedback.js';
 import {renderHome} from './home.js';
+import {later} from './later.js';
 import {showPic} from './pictures.js';
 import {renderRcs, showRc} from './split.js';
-import {swOpen} from './splitwise.js';
 import {$, calm, esc, norm, r2, today} from '../util.js';
 
 export function runRepeats(){
@@ -153,7 +153,7 @@ $('#newExp').onclick=$('#newExp2').onclick=()=>openEd({});
 $('#settle').onclick=()=>{const b=balance(live());openEd({mode:'payment',amount:Math.abs(b),from:b>0?'b':'a'})};
 $('#fres').onclick=e=>{if(e.target.id==='fclr')clearFilters()};
 $('#months').onclick=e=>{
-  if(e.target.closest('.swhint'))return swOpen();
+  if(e.target.closest('.swhint'))return later.splitwise().then(m=>m.swOpen());
   if(e.target.closest('[data-clr]'))return clearFilters();
   const pb=e.target.closest('.rpic,.rpic2');if(pb)return showPic(pb.dataset.pic,pb);
   const mh=e.target.closest('.mh');if(mh)return toggleMonth(mh.parentElement);

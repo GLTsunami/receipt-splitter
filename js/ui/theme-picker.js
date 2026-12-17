@@ -1,10 +1,10 @@
 // The theme window (the theme itself is applied by theme.js).
 import {nm} from '../state.js';
-import {menuDlg, renderAccount} from './account.js';
+import {renderAccount} from './account.js';
 import {$, esc} from '../util.js';
 
 // ---------- theme picker ----------
-export const TH=window.RSTheme;
+const TH=window.RSTheme;
 function preview(p){
   const L=p.light||p.dark,D=p.dark||p.light;
   return `<span class="pv" style="background:linear-gradient(135deg,${L.bg} 50%,${D.bg} 50%)">
@@ -36,7 +36,7 @@ function themeUI(){
 const keepLook=()=>{const s=TH.state,t=TH.theme(s);return s.id==='custom'?{}:{font:TH.fonts[s.font]?s.font:t.font,radius:TH.radii[s.radius]?s.radius:t.radius}};
 function setTheme(ch){Object.assign(TH.state,ch);TH.save(TH.state);TH.apply(TH.state);themeUI()}
 const dlg=$('#theme');
-$('#themeBtn').onclick=()=>{menuDlg.close();themeUI();dlg.showModal()};
+export function openTheme(){themeUI();dlg.showModal()}
 dlg.addEventListener('close',renderAccount);
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
 $('#swatches').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const id=b.dataset.t;

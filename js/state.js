@@ -4,6 +4,8 @@ import {sample} from './engines/receipt.js';
 import {toast} from './ui/feedback.js';
 
 const KEY='receipt-splitter-v1';
+// set once the first-run tour has been seen (or skipped)
+export const TOUR='receipt-splitter-tour';
 
 // ---------- state ----------
 function blank(){return {names:{a:'Me',b:'Partner'},paidBy:'a',pct:50,savings:true,basis:'paid',receipt:sample()}}

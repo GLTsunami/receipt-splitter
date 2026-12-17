@@ -100,3 +100,12 @@ export function cleanRc(r){
     adjustments:(Array.isArray(r.adjustments)?r.adjustments:[]).slice(0,20).map(a=>({label:s(a&&a.label,60)||'Adjustment',amount:n(a&&a.amount)||0,kind:['payment','fee'].includes(a&&a.kind)?a.kind:'discount',on:!!(a&&a.on)})),
     savings:r.savings!==false,basis:r.basis==='cost'?'cost':'paid',...(typeof r.pic==='string'&&/^p[a-z0-9]{6,30}$/.test(r.pic)?{pic:r.pic}:{})};
 }
+// Merges entries from outside (a backup) into list, by id: a new one is added, a newer change replaces
+// the one there. Every entry is checked first. Returns the counts and the entries that changed.
+export function mergeEntries(list,incoming){
+  const byId=new Map(list.map(x=>[x.id,x])),res={add:0,upd:0,skip:0,changed:[]};
+  for(const raw of incoming){const x=cleanEntry(raw);if(!x){res.skip++;continue}const cur=byId.get(x.id);
+    if(!cur){list.push(x);byId.set(x.id,x);res.changed.push(x);res.add++}
+    else if(x.updated>(cur.updated||0)){for(const k of Object.keys(cur))delete cur[k];Object.assign(cur,x);res.changed.push(cur);res.upd++}}
+  return res;
+}
