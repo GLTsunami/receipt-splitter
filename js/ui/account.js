@@ -1,10 +1,11 @@
 // Signing in and sharing: the account menu, the welcome window, and window.RSApp for sync.js.
 import {balance, mergeEntries} from '../engines/ledger.js';
 import {LANG, setLang, tr} from '../lang.js';
-import {clearLedger, efmt, LG, live, lsave, nm, S, save, SYNC, synced} from '../state.js';
+import {clearLedger, clearNotes, efmt, LG, live, lsave, nm, S, save, SYNC, synced} from '../state.js';
 import {balText, renderLedger, runRepeats} from './expenses.js';
 import {toast} from './feedback.js';
 import {later} from './later.js';
+import {applyNotes, notesBlocked, renderNotes} from './notes.js';
 import {tidyPics} from './pictures.js';
 import {renderAll, renderTotals} from './split.js';
 import {$, esc, r2} from '../util.js';
@@ -140,7 +141,7 @@ $('#mOut').onclick=async()=>{
   if(SYNC.pending&&!confirm(tr('Some changes haven\'t reached the shared list yet, because there\'s no internet. If you sign out now they\'ll be lost. Sign out anyway?')))return;
   menuDlg.close();await RSSync.signOut();
   // the shared list stays online; this device's copy of it goes
-  clearLedger();lsave();renderLedger();renderTotals();toast(tr('Signed out. The shared list is still there when you sign in again.'),false)};
+  clearLedger();lsave();clearNotes();renderNotes();renderLedger();renderTotals();toast(tr('Signed out. The shared list is still there when you sign in again.'),false)};
 window.RSApp={
   sync(s){const prev=SYNC.state;for(const k of Object.keys(SYNC))delete SYNC[k];Object.assign(SYNC,s);renderAccount();renderLedger();if(s.state!==prev)maybeOnb();if(s.state==='on'&&!s.fromCache)runRepeats();
     if(s.state==='on'&&prev!=='on')setTimeout(tidyPics,4000)},     // pictures waiting to go up, and tidying
@@ -156,8 +157,10 @@ window.RSApp={
     const a=n.a.trim().slice(0,20),b=n.b.trim().slice(0,20);if(a===S.names.a&&b===S.names.b)return;
     S.names={a,b};save();$('#na').value=nm('a');$('#nb').value=nm('b');renderAll();renderLedger();renderAccount()},
   // the list on this device belongs to one shared list; a different one replaces it rather than mixing
-  attach(h){if(LG.hid&&LG.hid!==h)clearLedger();LG.hid=h;lsave()},
+  attach(h){if(LG.hid&&LG.hid!==h){clearLedger();clearNotes();renderNotes()}LG.hid=h;lsave()},
   entries:()=>LG.entries,
+  // shared notes (js/ui/notes.js)
+  applyNotes,notesBlocked,
   // A partner joining with expenses already on their phone: there "a" is themselves (the first name),
   // but in the shared list they are "b". Swap unless their names are already in the list's order.
   joining(names){

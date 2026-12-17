@@ -1,11 +1,11 @@
 rules_version = '2';
 
-// Access rules for the receipt splitter's shared expenses.
+// Access rules for the receipt splitter's shared expenses and notes.
 // Paste this whole file into Firebase console → Firestore Database → Rules, then Publish.
 //
 // A "household" is the two people sharing expenses. The first person creates it; the second
 // joins once with the private invite link. After that nobody else can join, and only the two
-// members can read or change its expenses.
+// members can read or change its expenses and notes.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -42,6 +42,12 @@ service cloud.firestore {
         allow create, update: if isMember(hid) && validEntry(request.resource.data);
       }
 
+      // shared notes and lists (a shopping list, say), merged item by item on the phones
+      match /notes/{nid} {
+        allow read, delete: if isMember(hid);
+        allow create, update: if isMember(hid) && validNote(request.resource.data);
+      }
+
       // a small picture of a receipt (under 160 KB, stored as text), read only when someone opens it
       match /pics/{pid} {
         allow read, delete: if isMember(hid);
@@ -50,6 +56,13 @@ service cloud.firestore {
           && request.resource.data.data is string && request.resource.data.data.size() < 250000
           && request.resource.data.type in ['image/webp', 'image/jpeg'];
       }
+    }
+
+    function validNote(n) {
+      return n.title is string && n.title.size() <= 120
+        && n.body is string && n.body.size() <= 20000
+        && n.items is list && n.items.size() <= 1000
+        && n.updated is number && n.created is number;
     }
 
     function validEntry(e) {

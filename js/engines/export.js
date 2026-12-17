@@ -4,8 +4,8 @@ import {CAT, catOf, METHOD, other} from './ledger.js';
 
 const EN=translator(null);
 
-// the backup file: every entry, deleted ones too, so merging a backup also passes on deletions
-export const backupOf=(entries,names,at=new Date())=>JSON.stringify({app:'receipt-splitter',v:1,exported:at.toISOString(),names,entries});
+// the backup file: every entry and note, deleted ones too, so merging a backup also passes on deletions
+export const backupOf=(entries,names,at=new Date(),notes=[])=>JSON.stringify({app:'receipt-splitter',v:1,exported:at.toISOString(),names,entries,notes});
 
 // a spreadsheet of the live entries, oldest first; nm(w) gives a person's name, tr translates (see
 // engines/i18n.js; English when left out). A cell starting

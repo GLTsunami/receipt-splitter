@@ -23,6 +23,7 @@
 <link rel="modulepreload" href="js/engines/files.js">
 <link rel="modulepreload" href="js/engines/i18n.js">
 <link rel="modulepreload" href="js/engines/ledger.js">
+<link rel="modulepreload" href="js/engines/notes.js">
 <link rel="modulepreload" href="js/engines/pics.js">
 <link rel="modulepreload" href="js/engines/receipt.js">
 <link rel="modulepreload" href="js/engines/split.js">
@@ -35,6 +36,7 @@
 <link rel="modulepreload" href="js/ui/feedback.js">
 <link rel="modulepreload" href="js/ui/home.js">
 <link rel="modulepreload" href="js/ui/later.js">
+<link rel="modulepreload" href="js/ui/notes.js">
 <link rel="modulepreload" href="js/ui/pictures.js">
 <link rel="modulepreload" href="js/ui/router.js">
 <link rel="modulepreload" href="js/ui/split.js">
@@ -47,7 +49,8 @@
   <nav class="views" aria-label="Views"><span id="pill" aria-hidden="true"></span>
     <a href="#home" data-v="home">Home</a>
     <a href="#expenses" data-v="ledger">Expenses<i class="ndot" id="navNew" hidden><span class="vh">, new since you last looked</span></i> <small id="navBal"></small></a>
-    <a href="#split" data-v="split">Split receipt</a>
+    <a href="#split" data-v="split"><span class="tl">Split receipt</span><span class="ts">Split</span></a>
+    <a href="#notes" data-v="notes">Notes<i class="ndot" id="navNotesNew" hidden><span class="vh">, new since you last looked</span></i></a>
   </nav>
   <button type="button" class="avatar" id="me" aria-haspopup="dialog" aria-label="Account and settings"><span id="meI"></span><i id="meDot" hidden></i></button>
 </header>
@@ -70,12 +73,25 @@
     <div id="hMonP"></div>
     <ul class="cbars" id="hCats"></ul>
   </section>
+  <section class="card hnotes">
+    <div class="chead"><h2>Notes</h2><a href="#notes" class="more">All notes</a></div>
+    <ul class="hnl" id="hNotes"></ul>
+    <button type="button" class="ghost" id="hNewList">+ New list</button>
+  </section>
   <section class="card hlat">
     <div class="chead"><h2>Latest</h2><a href="#expenses" class="more">All expenses</a></div>
     <ul class="hist" id="hist"></ul>
   </section>
 </main>
 
+<main id="notes" class="page" hidden>
+  <div class="phead"><h1>Notes</h1><div class="acts"><button class="ghost" id="nNewText" type="button">+ Note</button><button class="btn acc" id="nNewList" type="button">+ List</button></div></div>
+  <label class="srch nsrch" id="nFind"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="nq" type="search" placeholder="Search notes and lists" autocomplete="off" enterkeyhint="search" aria-label="Search notes"></label>
+  <section id="nPin" hidden><h2 class="nh">Pinned</h2><div class="ngrid" id="nPinG"></div></section>
+  <section id="nOth"><h2 class="nh" id="nOthH" hidden>Others</h2><div class="ngrid" id="nOthG"></div></section>
+  <section class="card nempty" id="nEmpty" hidden><b>Nothing written down yet</b><p class="note">Keep a shopping list here, or anything else you both need to remember. You both see the same notes, and they work without internet.</p><button type="button" class="btn acc" id="nStart">Start a shopping list</button></section>
+  <p class="note" id="nNone" hidden>No notes match.</p>
+</main>
 <main id="ledger" class="page" hidden>
   <div class="phead"><h1>Shared expenses</h1><div class="acts"><button class="ghost" id="settle" type="button">Settle up</button><button class="btn acc" id="newExp" type="button">+ Add expense</button></div></div>
   <section class="banner" id="lBan" hidden></section>
@@ -249,6 +265,20 @@
     <p class="note" id="tcon"></p>
     <div class="thfoot"><button type="button" class="ghost" id="treset">Reset to default</button><button class="btn" value="close">Done</button></div>
   </form>
+</dialog>
+<dialog id="nt" class="sheet ntdlg" aria-label="Note">
+  <div class="th">
+    <div class="nthead"><button type="button" class="ntpin" id="ntPin" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg><span>Pin</span></button><details class="edmore" id="ntMore"><summary aria-label="More options" title="More options">⋯</summary><div class="edmenu"><button type="button" class="plain" id="ntMode">Turn into a list</button><button type="button" class="plain" id="ntUncheck">Untick all</button><button type="button" class="plain" id="ntClear">Remove ticked items</button><button type="button" id="ntDel">Delete</button></div></details><button class="x" type="button" id="ntC" aria-label="Close">×</button></div>
+    <input id="ntT" class="ntt" placeholder="Title" aria-label="Title" maxlength="120" autocomplete="off">
+    <textarea id="ntB" class="ntb" placeholder="Write something" aria-label="Note" rows="6"></textarea>
+    <div id="ntL" hidden>
+      <ul class="ntitems" id="ntTodo"></ul>
+      <label class="ntadd"><span aria-hidden="true">+</span><input id="ntAdd" placeholder="Add an item" aria-label="Add an item" autocomplete="off" enterkeyhint="enter" maxlength="300"></label>
+      <details class="ntdone" id="ntDoneW" hidden><summary id="ntDoneS"></summary><ul class="ntitems" id="ntDone"></ul></details>
+    </div>
+    <div class="ntcols" id="ntCol" role="radiogroup" aria-label="Colour"></div>
+    <p class="note ntfoot" id="ntFoot"></p>
+  </div>
 </dialog>
 <dialog id="ed" class="sheet" aria-labelledby="edH">
   <form method="dialog" class="th" id="edF">

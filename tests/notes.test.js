@@ -1,0 +1,98 @@
+// Notes engine: npm test
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {newNote, edit, addItem, setItem, removeItem, clearDone, uncheckAll, toList, toText, visibleItems,
+  mergeNote, mergeNotes, sameNote, cleanNote, compact, sortNotes, searchNotes, listCount} from '../js/engines/notes.js';
+
+const texts=n=>visibleItems(n).todo.map(i=>i.text);
+
+test('a new list, and items added, ticked and removed', ()=>{
+  let n=newNote('n1',1000,'a',{title:'Shopping',list:true,texts:['milk','bread']});
+  assert.deepEqual(texts(n),['milk','bread']);
+  n=addItem(n,'eggs',2000,'a');
+  const milk=visibleItems(n).todo[0].id;
+  n=setItem(n,milk,{done:true},3000,'b');
+  assert.deepEqual(texts(n),['bread','eggs']);
+  assert.deepEqual(visibleItems(n).done.map(i=>i.text),['milk']);
+  assert.equal(n.by,'b');assert.equal(n.updated,3000);
+  assert.deepEqual(listCount(n),{todo:2,done:1});
+  n=removeItem(n,visibleItems(n).todo[0].id,4000,'a');
+  assert.deepEqual(texts(n),['eggs']);
+  assert.deepEqual(listCount(uncheckAll(n,5000)),{todo:2,done:0});
+  assert.deepEqual(listCount(clearDone(n,5000)),{todo:1,done:0});
+});
+
+test('a pasted list becomes one item a line, bullets and ticks taken off', ()=>{
+  const n=addItem(newNote('n',1,'a',{list:true}),'- milk\n• bread\n[ ] eggs\n\n  rice  ',2,'a');
+  assert.deepEqual(texts(n),['milk','bread','eggs','rice']);
+});
+
+test('an item added after another goes right below it', ()=>{
+  let n=newNote('n',1,'a',{list:true,texts:['a','c']});
+  n=addItem(n,'b',2,'a',visibleItems(n).todo[0].id);
+  assert.deepEqual(texts(n),['a','b','c']);
+});
+
+test('nothing changed gives the same note back', ()=>{
+  const n=newNote('n',1,'a',{title:'x'});
+  assert.equal(edit(n,{title:'x'},5,'b'),n);
+  assert.equal(setItem(n,'nope',{done:true},5),n);
+});
+
+test('text to checklist and back keeps the words', ()=>{
+  let n=newNote('n',1,'a',{body:'milk\nbread'});
+  n=toList(n,2,'a');assert.ok(n.list);assert.deepEqual(texts(n),['milk','bread']);
+  n=setItem(n,visibleItems(n).todo[0].id,{done:true},3,'a');
+  n=toText(n,4,'a');assert.equal(n.body,'bread\n✓ milk');assert.equal(visibleItems(n).todo.length,0);
+});
+
+test('two phones changing one list at once: both changes kept', ()=>{
+  const base=newNote('n',1000,'a',{title:'Shopping',list:true,texts:['milk','bread']});
+  const milk=visibleItems(base).todo[0].id;
+  const A=setItem(base,milk,{done:true},2000,'a');               // Ana ticks milk
+  const B=edit(addItem(base,'coffee',2100,'b'),{pinned:true},2100,'b');   // meanwhile Rui adds coffee and pins it
+  const m1=mergeNote(A,B),m2=mergeNote(B,A);
+  assert.ok(sameNote(m1,m2));
+  assert.deepEqual(texts(m1),['bread','coffee']);
+  assert.deepEqual(visibleItems(m1).done.map(i=>i.text),['milk']);
+  assert.ok(m1.pinned);assert.equal(m1.by,'b');
+});
+
+test('the same field changed on both phones: the later change wins', ()=>{
+  const base=newNote('n',1,'a',{title:'x'});
+  assert.equal(mergeNote(edit(base,{title:'Ana'},5,'a'),edit(base,{title:'Rui'},6,'b')).title,'Rui');
+  // a delete on one phone and an edit to the text on the other: deleted, the text kept for undo
+  const m=mergeNote(edit(base,{deleted:true},5,'a'),edit(base,{body:'more'},6,'b'));
+  assert.ok(m.deleted);assert.equal(m.body,'more');
+});
+
+test('merging the lists: what to send up', ()=>{
+  const a=newNote('a',1,'a'),b=newNote('b',1,'b'),a2=edit(a,{title:'new'},2,'a');
+  const r=mergeNotes([a2,b],[a],false);
+  assert.deepEqual(r.push.map(n=>n.id),['a']);          // newer here; b only here, but the server hasn't answered
+  assert.deepEqual(mergeNotes([a2,b],[a],true).push.map(n=>n.id).sort(),['a','b']);
+  assert.ok(r.changed===false||r.list.length===2);
+  const back=mergeNotes([a],[a2],true);assert.equal(back.list[0].title,'new');assert.ok(back.changed);assert.equal(back.push.length,0);
+});
+
+test('notes from outside are checked field by field', ()=>{
+  assert.equal(cleanNote(null),null);
+  assert.equal(cleanNote({id:''}),null);
+  const n=cleanNote({id:'x',title:'t'.repeat(500),color:'evil',items:[{id:'i',text:'milk',x:1},{nope:1}],extra:'<script>',by:'z'});
+  assert.equal(n.title.length,120);assert.equal(n.color,'');assert.equal(n.extra,undefined);assert.equal(n.by,undefined);
+  assert.deepEqual(n.items,[{id:'i',text:'milk',done:false,o:0,u:0,x:true}]);
+});
+
+test('removed items are forgotten after 30 days', ()=>{
+  let n=newNote('n',1,'a',{list:true,texts:['x','y']});n=removeItem(n,visibleItems(n).todo[0].id,10,'a');
+  assert.equal(compact(n,20).items.length,2);
+  assert.equal(compact(n,10+31*864e5).items.length,1);
+});
+
+test('order and search', ()=>{
+  const a=newNote('a',1,'a',{title:'Old'}),b=newNote('b',5,'a',{title:'New'}),c=newNote('c',2,'a',{title:'Pinned',pinned:true}),d=edit(newNote('d',9,'a'),{deleted:true},9);
+  assert.deepEqual(sortNotes([a,b,c,d]).map(n=>n.id),['c','b','a']);
+  const s=newNote('s',1,'a',{title:'Compras',list:true,texts:['Pão','Água']});
+  assert.deepEqual(searchNotes([a,s],'agua').map(n=>n.id),['s']);
+  assert.deepEqual(searchNotes([a,s],'').length,2);
+});

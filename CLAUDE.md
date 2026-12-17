@@ -13,6 +13,10 @@ them tap whose each item is, and keeps a shared Splitwise-style ledger between t
 Live at https://gltsunami.github.io/receipt-splitter/ (GitHub Pages from `main`).
 Used on phones (mainly Android) and on PC.
 
+It is growing into the couple's **home hub**: a set of everyday tools in one app. Expenses and receipts
+came first; shared notes and lists (a shopping list) next. More tools will follow: give each its own page
+(a tab), engine, `js/ui/` module, Home card, tests and Portuguese, the way notes are built.
+
 ## Rules that are not up for change
 
 - **Works fully offline, no AI and no network dependency for its core.** Receipts are read on the
@@ -53,12 +57,12 @@ Used on phones (mainly Android) and on PC.
   a classic script in `<head>` so it applies before the page draws.
 - `js/`: the app as ES modules, no build step (browsers load them as they are). `js/main.js` starts it.
   - `js/engines/`: the logic, with no page or storage access, so it can be tested in Node:
-    `receipt.js` (reading receipts), `split.js` (`calc(R,o)`), `ledger.js` (balance, categories, monthly
+    `receipt.js` (reading receipts), `split.js` (`calc(R,o)`), `notes.js` (notes and lists, merging), `ledger.js` (balance, categories, monthly
     copies, item memory, checking outside data), `splitwise.js` (CSV import), `export.js` (backup file and spreadsheet), `files.js` (pdf.js,
     Tesseract, the receipt picture; browser only), `pics.js` (the IndexedDB picture store).
   - `js/state.js`: `S`, `LG`, `SYNC` and saving. Each is one object, changed in place and never
     replaced (an imported binding can't be reassigned).
-  - `js/ui/`: one module per page or window (`split`, `expenses`, `home`, `editor`, `account`, `welcome`,
+  - `js/ui/`: one module per page or window (`split`, `expenses`, `home`, `notes`, `editor`, `account`, `welcome`,
     `backup`, `splitwise`, `router`, `theme-picker`, `pictures`, `feedback`).
   - `js/ui/later.js`: the windows that load on first use (see Start-up speed below).
   - `js/lang.js`: the language in use (`LANG`), `tr()` and `LOC`; `js/lang/pt.js`: the Portuguese
@@ -107,7 +111,7 @@ Used on phones (mainly Android) and on PC.
 - **Invites:** the link is `#join-<code>?a=<name>&b=<name>&i=<who sent it>`. The person invited gets no
   tour, is greeted by name with one Google button, and sees the balance once joined. Older links without
   the names still work. On first run without an invite, the tour is followed by "Who's splitting?" (names).
-- **Sync:** Firestore `households/{hid}/entries`, merged by id, newer `updated` wins, never deletes
+- **Sync:** Firestore `households/{hid}/entries` (and `/notes`, see Notes), merged by id, newer `updated` wins, never deletes
   locally. One household = the two people; the second joins once with an invite link.
 - **Receipt pictures:** a small grey WebP/JPEG (under 160 KB) of each receipt read, kept in IndexedDB
   (`receipt-splitter-pics`) and in Firestore `households/{hid}/pics`, which nothing listens to: a
@@ -120,6 +124,19 @@ Used on phones (mainly Android) and on PC.
   On the Split page, "Add picture" adds one to a typed-in receipt or one read before pictures existed.
   A picture that finishes after the expense was saved is linked to it when ready.
 - **Splitwise import:** reads Splitwise's CSV export; debts paid back come in as payments.
+- **Notes** (`#notes`, `js/ui/notes.js`, engine `js/engines/notes.js`): notes and checklists, like Google
+  Keep: pinned, coloured (a tint of the theme's card colour), searchable, a card on Home with the pinned
+  and latest. Note `{id,title,body,list,items:[{id,text,done,o,u,x?}],pinned,color,created,updated,by,deleted,t}`:
+  `t` holds when each field last changed and each item its own `u`, so `mergeNote` keeps the newest of
+  each field and item and both phones can change one list at once (one ticks, the other adds) without
+  losing either. Removed items keep `x` for 30 days (`compact`). Always change a note through the engine
+  (`edit`, `addItem`, `setItem`, `removeItem`, `toList`...), never by hand. Saved in localStorage
+  `receipt-splitter-notes`, synced in Firestore `households/{hid}/notes` (sync.js sends what
+  `mergeNotes` says is newer here); typing is sent 0.7 s after it stops. A new note is kept only once
+  something is in it, and one left empty is deleted on closing. Deleting has undo. "New since you last
+  looked" works for notes too (`notesNews`, `receipt-splitter-seen-notes`). Backups include the notes.
+  On phones the Split receipt tab is labelled just "Split" so four tabs fit; with a fifth tool, move the
+  tabs to a bottom bar with icons.
 - **New since you last looked:** `unseen(entries,me,since)` (ledger engine) finds the entries the other
   person added or changed (by `by`, the last one to save it) after `seen.at` (localStorage
   `receipt-splitter-seen`, started at the first run so older history isn't news). Home shows a line,

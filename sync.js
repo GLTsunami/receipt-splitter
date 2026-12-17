@@ -38,6 +38,8 @@ const entries = () => collection(db, 'households', hid, 'entries');
 // Receipt pictures sit apart from the entries and nothing listens to them: one is read only when
 // someone opens it, so they never slow down syncing the list.
 const pics = () => collection(db, 'households', hid, 'pics');
+// Shared notes and lists: their own collection, merged item by item on the app's side (js/engines/notes.js).
+const notes = () => collection(db, 'households', hid, 'notes');
 const toB64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 const fromB64 = (s, type) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type }); };
 
@@ -105,6 +107,10 @@ function use(h) {
     if (!reconciled && !snap.metadata.fromCache) { reconciled = true; pushLocal(list); }
     status();
   }, e => status({ error: errText(e) })));
+  // notes: the app merges them with its own and says which the shared list should get
+  if (A.applyNotes) unsub.push(onSnapshot(notes(), snap => {
+    A.applyNotes(snap.docs.map(d => ({ ...d.data(), id: d.id })), !snap.metadata.fromCache);
+  }, e => { if (e && e.code === 'permission-denied' && A.notesBlocked) A.notesBlocked(); else status({ error: errText(e) }); }));
 }
 
 function pushLocal(remote) {
@@ -169,6 +175,7 @@ window.RSSync = {
   putPic: async (id, blob) => { if (!hid) throw new Error('not shared'); await setDoc(doc(pics(), id), { data: await toB64(blob), type: blob.type, created: Date.now() }); },
   getPic: async id => { if (!hid) return null; const s = await getDoc(doc(pics(), id)); if (!s.exists()) return null; const d = s.data(); return fromB64(d.data, d.type); },
   delPic: async id => { if (hid) await deleteDoc(doc(pics(), id)); },
+  putNote: n => { if (hid) setDoc(doc(notes(), n.id), clean(n)).catch(e => { if (e && e.code === 'permission-denied' && A.notesBlocked) A.notesBlocked(); else status({ error: errText(e) }); }); },
   setNames: names => { if (!hid) return; clearTimeout(namesTimer);
     namesTimer = setTimeout(() => updateDoc(doc(db, 'households', hid), { names }).catch(e => status({ error: errText(e) })), 800); }
 };

@@ -1,6 +1,7 @@
 // The app's saved state: the open receipt and settings (S), the expense list (LG) and the sync
 // status (SYNC). Each is one object for the whole app, changed in place, never replaced.
 import {unseen} from './engines/ledger.js';
+import {cleanNote} from './engines/notes.js';
 import {sample} from './engines/receipt.js';
 import {LOC, tr} from './lang.js';
 import {toast} from './ui/feedback.js';
@@ -51,3 +52,18 @@ if(!seen.at)markSeen();
 export function markSeen(){seen.at=Date.now();try{localStorage.setItem(SEENK,String(seen.at))}catch(e){}}
 // the other person's news on this phone (none until signed in to a shared list)
 export const news=()=>unseen(LG.entries,synced()&&SYNC.me||'',seen.at);
+
+// ----- shared notes (js/ui/notes.js; the engine is js/engines/notes.js) -----
+const NKEY='receipt-splitter-notes';
+export const NOTES={list:[]};
+try{const g=JSON.parse(localStorage.getItem(NKEY)||'null');if(g&&Array.isArray(g.list))NOTES.list=g.list.map(cleanNote).filter(Boolean)}catch(e){}
+export const nsave=()=>{try{localStorage.setItem(NKEY,JSON.stringify(NOTES))}catch(e){toast(tr('Couldn\'t save on this device: storage is full or blocked'),false)}};
+// the notes on this device belong to one shared list, as the expenses do
+export const clearNotes=()=>{NOTES.list=[];nsave()};
+export const pushNote=n=>{if(synced()&&RSSync.putNote)RSSync.putNote(n)};
+// the other person's new and changed notes since this phone last opened the notes
+const SEENNK='receipt-splitter-seen-notes',seenN={at:0};
+try{seenN.at=+localStorage.getItem(SEENNK)||0}catch(e){}
+if(!seenN.at)markNotesSeen();
+export function markNotesSeen(){seenN.at=Date.now();try{localStorage.setItem(SEENNK,String(seenN.at))}catch(e){}}
+export const notesNews=()=>unseen(NOTES.list,synced()&&SYNC.me||'',seenN.at);

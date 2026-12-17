@@ -6,6 +6,7 @@ import {renderAccount} from './ui/account.js';
 import {runRepeats} from './ui/expenses.js';
 import {showErr, toast} from './ui/feedback.js';
 import {later} from './ui/later.js';
+import {renderNotes} from './ui/notes.js';
 import {route} from './ui/router.js';
 import {handle, renderAll, sig} from './ui/split.js';
 import {translatePage} from './ui/translate.js';
@@ -30,6 +31,7 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
 // a receipt saved before receipts could be told apart: take it as it is now
 if(S.receipt.savedId&&!S.receipt.base)S.receipt.base=sig();
 renderAll();
+renderNotes();
 route();
 renderAccount();
 // the very first time, show what the app does

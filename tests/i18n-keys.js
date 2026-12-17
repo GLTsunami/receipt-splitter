@@ -47,7 +47,8 @@ export function codeKeys(){
   for(const m of fl.matchAll(/(?:say|ocrSay)\(([^;]*)\)/g))for(const t of texts(m[1]))keys.add(t);
   for(const m of fl.matchAll(/new Error\('((?:[^'\\]|\\.)*)'\)/g))keys.add(unq(`'${m[1]}'`));
   for(const m of read('js/ui/account.js').matchAll(/later\(([^)]*)\)/g))for(const t of texts(m[1]))keys.add(t);
-  keys.add('Me');keys.add('Partner');                                                                // nm(): the stand-in names
+  keys.add('Me');keys.add('Partner');
+  for(const m of (read('js/ui/notes.js').match(/CNAME=\{[^}]*\}/)||[''])[0].matchAll(/:'([^']+)'/g))keys.add(m[1]);    // note colours                                                                // nm(): the stand-in names
   for(const m of read('sync.js').matchAll(/'auth\/[^']+':\s*'((?:[^'\\]|\\.)*)'|'(?:permission-denied|unavailable)':\s*'((?:[^'\\]|\\.)*)'/g))keys.add(unq(`'${m[1]||m[2]}'`));
   return {keys,bad};
 }

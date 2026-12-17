@@ -127,7 +127,7 @@ a.card:hover{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));transfor
 .hact small{display:block;color:var(--mute);font-size:13.5px;margin-top:2px}
 .hact.pend small{color:var(--acc);font-weight:600}
 @media(min-width:900px){#home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;align-items:start}
-  #home>.phead,#home>.banner{grid-column:1/-1}.hbal,.hacts,.hlat{grid-column:1}.hmon{grid-column:2;grid-row:3/span 3}}
+  #home>.phead,#home>.banner{grid-column:1/-1}.hbal,.hacts,.hlat{grid-column:1}.hmon{grid-column:2;grid-row:3/span 2}.hnotes{grid-column:2;grid-row:5/span 2}}
 @media(max-width:519px){.hacts{grid-template-columns:1fr}.hact{min-height:68px;padding:12px 14px}}
 .hmon{margin-bottom:12px}
 .hmon .chead b{font-size:18px}
@@ -617,3 +617,63 @@ html.i18n-wait body{visibility:hidden}
 .mlang{cursor:default;flex-wrap:wrap}.mlang:hover{background:transparent}
 .ttop .lseg{margin:0 auto 0 12px}
 @media(max-width:380px){.ttop .lseg button{padding:4px 8px;font-size:13px}}
+
+/* ----- notes ----- */
+/* a note's colour: a tint of the theme's own card colour, so it works light and dark */
+.nc-yellow{--nt:#e8b416}.nc-green{--nt:#3fa36b}.nc-blue{--nt:#3f86d6}.nc-pink{--nt:#e0609a}.nc-purple{--nt:#8a6fd1}.nc-grey{--nt:#8b95a1}
+.ncard[class*=nc-],.ntdlg[class*=nc-]{background:color-mix(in srgb,var(--nt) 16%,var(--card));border-color:color-mix(in srgb,var(--nt) 40%,var(--line))}
+.nsrch{margin:4px 0 18px}
+.nh{font-size:12.5px;margin:6px 0 10px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);font-weight:650}
+#nPin{margin-bottom:14px}
+.ngrid{columns:2 170px;column-gap:12px}
+@media(min-width:720px){.ngrid{columns:4 200px}}
+.ncard{display:block;width:100%;break-inside:avoid;margin:0 0 12px;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:calc(var(--r,8px)*1.5);padding:12px 14px;cursor:pointer;position:relative;transition:border-color .2s,box-shadow .2s}
+.ncard:hover{border-color:color-mix(in srgb,var(--acc) 50%,var(--line));box-shadow:0 6px 18px -10px rgba(0,0,0,.35)}
+.ncard b{display:block;font-size:15.5px;margin-bottom:6px;overflow-wrap:anywhere}
+.ncard small{display:block;color:var(--mute2);font-size:13px;margin-top:4px}
+.nprev{margin:0;font-size:14px;line-height:1.45;overflow-wrap:anywhere;color:var(--ink)}
+.nck{list-style:none;margin:0;padding:0;font-size:14px;line-height:1.5}
+.nck li{display:flex;gap:8px;overflow-wrap:anywhere}
+.nck li::before{content:'';flex:none;width:12px;height:12px;margin-top:.3em;border:1.5px solid var(--mute2);border-radius:3px}
+.nnew{display:block;margin-top:8px}
+.nempty{text-align:left}.nempty b{display:block;font-size:17px;margin-bottom:6px}.nempty .btn{margin-top:12px}
+/* Home */
+.hnotes{margin-bottom:12px}
+.hnl{list-style:none;margin:0 0 10px;padding:0}
+.hnl li+li{border-top:1px solid var(--line)}
+.npinm svg{width:18px;height:18px;color:var(--mute)}
+/* the note window */
+.ntdlg .th{display:flex;flex-direction:column;gap:6px}
+.nthead{display:flex;align-items:center;gap:8px}
+.ntpin{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:99px;padding:6px 12px;min-height:40px;font:inherit;font-size:14px;cursor:pointer}
+.ntpin svg{width:18px;height:18px}
+.ntpin[aria-pressed=true]{color:var(--ink);border-color:var(--ink);font-weight:650}
+.ntpin[aria-pressed=true] svg{fill:currentColor}
+.edmenu .plain{color:var(--ink)}
+.ntt{border:0;background:transparent;font:inherit;font-size:21px;font-weight:700;color:var(--ink);padding:8px 2px;width:100%}
+.ntb{border:0;background:transparent;font:inherit;font-size:16px;line-height:1.5;color:var(--ink);padding:6px 2px;width:100%;resize:none;min-height:9em}
+.ntt:focus,.ntb:focus{outline:0;box-shadow:inset 0 -2px 0 var(--acc)}
+.ntitems{list-style:none;margin:0;padding:0}
+.ntitems li{display:flex;align-items:center;gap:6px;min-height:44px}
+.ntitems .ck{display:grid;place-items:center;width:40px;height:40px;flex:none;cursor:pointer}
+.ntitems .ck input{width:20px;height:20px;accent-color:var(--acc);cursor:pointer}
+.ntitems .itx{flex:1;min-width:0;border:0;border-bottom:1px solid transparent;background:transparent;font:inherit;font-size:16px;color:var(--ink);padding:8px 2px}
+.ntitems .itx:focus{outline:0;border-bottom-color:var(--acc);box-shadow:0 1px 0 var(--acc)}
+.ntitems .x{flex:none;width:40px;height:40px;border:0;background:none;color:var(--mute);font-size:22px;border-radius:50%;cursor:pointer;opacity:.7}
+.ntitems .x:hover,.ntitems .x:focus-visible{opacity:1;background:var(--card2)}
+#ntDone .itx{text-decoration:line-through;color:var(--mute2)}
+.ntadd{display:flex;align-items:center;gap:6px;min-height:48px;border-top:1px solid var(--line);margin-top:4px}
+.ntadd span{width:40px;text-align:center;font-size:22px;color:var(--acc);flex:none}
+.ntadd input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:16px;color:var(--ink);padding:10px 2px}
+.ntadd input:focus{outline:0}.ntadd:focus-within{border-top-color:var(--acc)}
+.ntdone{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+.ntdone summary{cursor:pointer;color:var(--mute2);padding:10px 4px;min-height:24px;font-size:14px}
+.ntcols{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ncsw{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--card);cursor:pointer;padding:0}
+.ncsw[class*=nc-]{background:color-mix(in srgb,var(--nt) 45%,var(--card))}
+.ncsw[aria-checked=true]{outline:3px solid var(--ink);outline-offset:2px}
+.ntfoot{margin:8px 0 0;font-size:13px;color:var(--mute2)}
+@media(max-width:600px){dialog.ntdlg{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0;border:0}}
+/* the tabs: on a phone a shorter name for Split receipt, and a little less padding, so four fit */
+.views .ts{display:none}
+@media(max-width:519px){.views .tl{display:none}.views .ts{display:inline}.views a{padding:6px 10px}}
