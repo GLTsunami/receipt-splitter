@@ -10,12 +10,30 @@
 import {norm} from '../util.js';
 
 // rank: the note's place among the notes (higher first), set by dragging; new notes go first
-const FIELDS=['title','body','list','pinned','color','deleted','rank'];
+// labels: the note's labels (names), to sort notes by topic and show only one topic's
+const FIELDS=['title','body','list','pinned','color','deleted','rank','labels'];
 export const COLORS=['','yellow','green','blue','pink','purple','grey'];
 const LIMITS={title:120,body:20000,items:500,text:300};
 const MONTH=30*864e5;     // how long a removed item is remembered
 
 const items=n=>Array.isArray(n.items)?n.items:[];
+// A note's pictures, drawings and recordings: media, each {id, kind, type, w?, h?, dur?, o, u, x?}. Only
+// these facts are in the note; the file itself is kept like a receipt picture (on the phone, and in the
+// shared list's pics), under the same id. Merged like list items: the newest of each wins, x is removed.
+const KINDS=['image','drawing','audio'];
+const media=n=>Array.isArray(n.media)?n.media:[];
+export const visibleMedia=n=>media(n).filter(m=>!m.x).sort((a,b)=>a.o-b.o);
+export function addMedia(n,m,now,by){
+  if(!m||!KINDS.includes(m.kind)||media(n).some(x=>x.id===m.id))return n;
+  const o=media(n).reduce((s,x)=>Math.max(s,x.o||0),0)+1;
+  return touch({...n,media:[...media(n),{...m,o,u:now}]},n,now,by);
+}
+// a drawing drawn on again is saved as a new picture (new id) in the old one's place
+export function replaceMedia(n,id,m,now,by){
+  const old=media(n).find(x=>x.id===id&&!x.x);if(!old)return addMedia(n,m,now,by);
+  return touch({...n,media:[...media(n).map(x=>x.id===id?{...x,x:true,u:now}:x),{...m,o:old.o,u:now}]},n,now,by);
+}
+export const removeMedia=(n,id,now,by)=>touch({...n,media:media(n).map(x=>x.id===id&&!x.x?{...x,x:true,u:now}:x)},n,now,by);
 const maxT=(a,b)=>Math.max(a||0,b||0);
 
 // a new note; `now` and `id` come from the caller, so the same input always gives the same note
@@ -29,7 +47,7 @@ export function newNote(id,now,by,{title='',body='',list=false,texts=[],pinned=f
 // a copy with some fields changed (title, body, list, pinned, color, deleted)
 export function edit(n,changes,now,by){
   const x={...n,t:{...n.t}};
-  for(const k of FIELDS)if(k in changes&&changes[k]!==n[k]){x[k]=changes[k];x.t[k]=now}
+  for(const k of FIELDS)if(k in changes&&JSON.stringify(changes[k])!==JSON.stringify(n[k])){x[k]=changes[k];x.t[k]=now}
   return touch(x,n,now,by);
 }
 function touch(x,n,now,by){
@@ -95,6 +113,9 @@ export function mergeNote(a,b){
   const by=new Map(items(a).map(i=>[i.id,i]));
   for(const i of items(b)){const c=by.get(i.id);if(!c||(i.u||0)>(c.u||0))by.set(i.id,i)}
   x.items=[...by.values()].sort((p,q)=>p.o-q.o);
+  const bm=new Map(media(a).map(i=>[i.id,i]));
+  for(const i of media(b)){const c=bm.get(i.id);if(!c||(i.u||0)>(c.u||0))bm.set(i.id,i)}
+  if(bm.size)x.media=[...bm.values()].sort((p,q)=>p.o-q.o);
   x.created=Math.min(a.created||Infinity,b.created||Infinity);if(!Number.isFinite(x.created))x.created=0;
   x.updated=maxT(a.updated,b.updated);
   const nb=b.updated>a.updated?b:a;if(nb.by)x.by=nb.by;else delete x.by;
@@ -102,7 +123,7 @@ export function mergeNote(a,b){
 }
 // whether two copies hold the same note (whatever order their items are in)
 export const sameNote=(a,b)=>!!a&&!!b&&noteSig(a)===noteSig(b);
-const noteSig=n=>JSON.stringify([FIELDS.map(k=>[n[k],(n.t||{})[k]||0]),items(n).slice().sort((p,q)=>p.id<q.id?-1:1).map(i=>[i.id,i.text,!!i.done,i.o,i.u,!!i.x]),n.updated,n.by||'']);
+const noteSig=n=>JSON.stringify([FIELDS.map(k=>[n[k],(n.t||{})[k]||0]),items(n).slice().sort((p,q)=>p.id<q.id?-1:1).map(i=>[i.id,i.text,!!i.done,i.o,i.u,!!i.x]),media(n).slice().sort((p,q)=>p.id<q.id?-1:1).map(m=>[m.id,m.o,m.u,!!m.x]),n.updated,n.by||'']);
 
 // The notes on this phone and the shared ones put together. `push` lists the notes the shared list
 // should get: newer here, or only here (once the server has answered, `complete`).
@@ -126,13 +147,18 @@ export function cleanNote(x){
       .map(i=>({id:i.id,text:str(i.text,LIMITS.text),done:!!i.done,o:num(i.o),u:num(i.u),...(i.x?{x:true}:{})}))};
   if(x.by==='a'||x.by==='b')n.by=x.by;
   if(x.rank!=null&&Number.isFinite(+x.rank))n.rank=+x.rank;
+  const md=(Array.isArray(x.media)?x.media:[]).slice(0,60).filter(m=>m&&typeof m.id==='string'&&m.id.length<=40&&KINDS.includes(m.kind))
+    .map(m=>({id:m.id,kind:m.kind,type:/^(image|audio)\/[a-z0-9.+-]{1,30}(;[ a-z0-9=.,-]{0,40})?$/i.test(m.type)?m.type:(m.kind==='audio'?'audio/webm':'image/webp'),
+      ...(m.w?{w:num(m.w)}:{}),...(m.h?{h:num(m.h)}:{}),...(m.dur?{dur:num(m.dur)}:{}),o:num(m.o),u:num(m.u),...(m.x?{x:true}:{})}));
+  if(md.length)n.media=md;
+  const lb=cleanLabels(x.labels);if(lb.length)n.labels=lb;
   return n;
 }
 
 // items removed over 30 days ago are forgotten (the other phone has long had them)
 export function compact(n,now){
-  const keep=items(n).filter(i=>!i.x||now-(i.u||0)<MONTH);
-  return keep.length===items(n).length?n:{...n,items:keep};
+  const keep=items(n).filter(i=>!i.x||now-(i.u||0)<MONTH),km=media(n).filter(m=>!m.x||now-(m.u||0)<MONTH);
+  return keep.length===items(n).length&&km.length===media(n).length?n:{...n,items:keep,...(n.media?{media:km}:{})};
 }
 
 // pinned first, then the most recently changed
@@ -174,9 +200,39 @@ export function moveNote(list,id,above,below,pinned,now,by){
   return out;
 }
 // every word typed has to be in the title, the text or an item (case and accents ignored)
+// ----- labels -----
+// A label is a name; the labels in use are those the notes have. Names are kept tidy (no spaces at the
+// ends, at most 30 letters), each once whatever its capitals, in alphabetical order.
+const lkey=s=>norm(s).trim();
+export function cleanLabels(list){
+  const out=[],seen=new Set();
+  for(const v of Array.isArray(list)?list:[]){const s=String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,30);
+    if(s&&!seen.has(lkey(s))){seen.add(lkey(s));out.push(s)}if(out.length>=20)break}
+  return out.sort((a,b)=>a.localeCompare(b,undefined,{sensitivity:'base'}));
+}
+const labelsOf=n=>Array.isArray(n.labels)?n.labels:[];
+export const hasLabel=(n,name)=>labelsOf(n).some(l=>lkey(l)===lkey(name));
+export const setLabels=(n,labels,now,by)=>edit(n,{labels:cleanLabels(labels)},now,by);
+// the labels in use, each with how many notes have it
+export function allLabels(list){
+  const m=new Map();for(const n of list)if(!n.deleted)for(const l of labelsOf(n)){const k=lkey(l),c=m.get(k);if(c)c.count++;else m.set(k,{name:l,count:1})}
+  return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
+}
+// a label renamed on every note that has it (joining another label of that name); returns the notes changed
+export function renameLabel(list,from,to,now,by){
+  const out=[];for(const n of list)if(!n.deleted&&hasLabel(n,from)){const m=setLabels(n,[...labelsOf(n).filter(l=>lkey(l)!==lkey(from)),to],now,by);if(m!==n)out.push(m)}
+  return out;
+}
+// a label taken off every note that has it (the notes stay); returns the notes changed
+export function removeLabel(list,name,now,by){
+  const out=[];for(const n of list)if(!n.deleted&&hasLabel(n,name)){const m=setLabels(n,labelsOf(n).filter(l=>lkey(l)!==lkey(name)),now,by);if(m!==n)out.push(m)}
+  return out;
+}
 export function searchNotes(list,q){
   const words=norm(q).split(/\s+/).filter(Boolean);if(!words.length)return list;
-  return list.filter(n=>{const h=norm([n.title,n.body,...visibleItems(n).todo.map(i=>i.text),...visibleItems(n).done.map(i=>i.text)].join(' '));return words.every(w=>h.includes(w))});
+  return list.filter(n=>{const h=norm([n.title,n.body,...labelsOf(n),...visibleItems(n).todo.map(i=>i.text),...visibleItems(n).done.map(i=>i.text)].join(' '));return words.every(w=>h.includes(w))});
 }
 // how far a checklist is: {todo, done}
+// whether a note has anything in it: a title, text, an item or a picture, drawing or recording
+export const emptyNote=n=>!n.title.trim()&&!n.body.trim()&&!items(n).some(i=>!i.x)&&!visibleMedia(n).length;
 export const listCount=n=>{const v=visibleItems(n);return {todo:v.todo.length,done:v.done.length}};

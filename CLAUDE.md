@@ -155,6 +155,18 @@ came first; shared notes and lists (a shopping list) next. More tools will follo
   looked" works for notes too (`notesNews`, `receipt-splitter-seen-notes`). Backups include the notes.
   On phones the Split receipt tab is labelled just "Split" so four tabs fit; with a fifth tool, move the
   tabs to a bottom bar with icons.
+  One "+ New" button (Notes page and Home) opens a menu of kinds, as in Keep: Text, List, Image, Drawing,
+  Audio. Any note can also get pictures, drawings and voice recordings from its window's buttons:
+  `media` on the note `[{id,kind:'image'|'drawing'|'audio',type,w?,h?,dur?,o,u,x?}]`, merged per item
+  like list items (`addMedia`, `replaceMedia`, `removeMedia`). The files are kept like receipt pictures
+  (IndexedDB `receipt-splitter-pics`, Firestore `pics` under the same id; `ui/notemedia.js`): pictures
+  in colour up to 1600 px (`makeImage`, under `MEDIA_MAX`), recordings with MediaRecorder at 24 kbit/s,
+  at most 3 minutes. `tidyPics` keeps every file a note has, and those removed for 2 days (undo), then
+  deletes them here and in the shared list. The drawing pad is `ui/draw.js` (engine `engines/ink.js`);
+  drawing on a drawing again saves a new picture in its place. Labels: `labels` on a note, a synced
+  field (`setLabels`, `renameLabel`, `removeLabel`, `allLabels` in the engine; `ui/labels.js`): chips
+  above the notes show one label's notes, the note window chooses or makes labels, "Edit labels"
+  renames or deletes one on all notes. Two phones changing the same note's labels at once: the later wins.
   Every card shows its pin (`.npin`, outline or filled) next to the button that opens it (`.nopen`):
   a tap pins or unpins it there.
   Order: items and notes are put in order by dragging (`js/ui/drag.js`, pointer events so it works with a
@@ -186,6 +198,9 @@ came first; shared notes and lists (a shopping list) next. More tools will follo
   The stand-in names Me and Partner show as Eu and Parceiro(a). The app's name, Receipt splitter, and
   the manifest (home screen name and shortcuts) stay in English. sync.js translates its messages
   through `RSApp.tr`. `tests/i18n-keys.js` finds every text; run it with node to list what's missing.
+- **Wide screens (PC):** filter and label chips wrap onto more lines (a mouse can't scroll a sideways
+  strip). Home is two columns that stack on their own (`.hcl`: balance, buttons, this month; `.hcr`:
+  notes, latest), so a tall card leaves no gap; on a phone the same order is one column.
 - **Windows:** forms and the receipt picture are `<dialog>`s opened with `showModal()`, so they stack
   above each other and the page behind can't scroll (`html:has(dialog[open])`). A toast sits under
   an open dialog and can't be seen: show messages inside the dialog instead.

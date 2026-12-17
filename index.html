@@ -24,6 +24,7 @@
 <link rel="modulepreload" href="js/engines/files.js">
 <link rel="modulepreload" href="js/engines/i18n.js">
 <link rel="modulepreload" href="js/engines/image.js">
+<link rel="modulepreload" href="js/engines/ink.js">
 <link rel="modulepreload" href="js/engines/ledger.js">
 <link rel="modulepreload" href="js/engines/notes.js">
 <link rel="modulepreload" href="js/engines/pics.js">
@@ -34,11 +35,14 @@
 <link rel="modulepreload" href="js/state.js">
 <link rel="modulepreload" href="js/ui/account.js">
 <link rel="modulepreload" href="js/ui/drag.js">
+<link rel="modulepreload" href="js/ui/draw.js">
 <link rel="modulepreload" href="js/ui/editor.js">
 <link rel="modulepreload" href="js/ui/expenses.js">
 <link rel="modulepreload" href="js/ui/feedback.js">
 <link rel="modulepreload" href="js/ui/home.js">
+<link rel="modulepreload" href="js/ui/labels.js">
 <link rel="modulepreload" href="js/ui/later.js">
+<link rel="modulepreload" href="js/ui/notemedia.js">
 <link rel="modulepreload" href="js/ui/notes.js">
 <link rel="modulepreload" href="js/ui/pictures.js">
 <link rel="modulepreload" href="js/ui/router.js">
@@ -61,6 +65,7 @@
 <main id="home" class="page">
   <div class="phead"><div><p class="eyebrow" id="hDate"></p><h1 id="hHi">Welcome</h1></div></div>
   <section class="banner" id="hBan" hidden></section>
+  <div class="hcol hcl">
   <section class="card hbal" aria-live="polite">
     <span class="lbl">Balance</span>
     <b class="val" id="hBalV"></b><span class="sub" id="hBalL"></span>
@@ -76,20 +81,24 @@
     <div id="hMonP"></div>
     <ul class="cbars" id="hCats"></ul>
   </section>
+  </div>
+  <div class="hcol hcr">
   <section class="card hnotes">
     <div class="chead"><h2>Notes</h2><a href="#notes" class="more">All notes</a></div>
     <ul class="hnl" id="hNotes"></ul>
-    <button type="button" class="ghost" id="hNewList">+ New list</button>
+    <div class="nnew"><button type="button" class="ghost" id="hNewBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="hNewMenu">+ New</button><div class="nmenu up" id="hNewMenu" role="menu" hidden></div></div>
   </section>
   <section class="card hlat">
     <div class="chead"><h2>Latest</h2><a href="#expenses" class="more">All expenses</a></div>
     <ul class="hist" id="hist"></ul>
   </section>
+  </div>
 </main>
 
 <main id="notes" class="page" hidden>
-  <div class="phead"><h1>Notes</h1><div class="acts"><button class="ghost" id="nNewText" type="button">+ Note</button><button class="btn acc" id="nNewList" type="button">+ List</button></div></div>
+  <div class="phead"><h1>Notes</h1><div class="acts nnew"><button class="btn acc" id="nNew" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="nNewMenu">+ New</button><div class="nmenu" id="nNewMenu" role="menu" hidden></div></div></div>
   <label class="srch nsrch" id="nFind"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="nq" type="search" placeholder="Search notes and lists" autocomplete="off" enterkeyhint="search" aria-label="Search notes"></label>
+  <div class="nlabels" id="nLabels" role="group" aria-label="Labels" hidden></div>
   <section id="nPin" hidden><h2 class="nh">Pinned</h2><div class="ngrid" id="nPinG"></div></section>
   <section id="nOth"><h2 class="nh" id="nOthH" hidden>Others</h2><div class="ngrid" id="nOthG"></div></section>
   <section class="card nempty" id="nEmpty" hidden><b>Nothing written down yet</b><p class="note">Keep a shopping list here, or anything else you both need to remember. You both see the same notes, and they work without internet.</p><button type="button" class="btn acc" id="nStart">Start a shopping list</button></section>
@@ -273,6 +282,7 @@
 <dialog id="nt" class="sheet ntdlg" aria-label="Note">
   <div class="th">
     <div class="nthead"><button type="button" class="ntpin" id="ntPin" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg><span>Pin</span></button><details class="edmore" id="ntMore"><summary aria-label="More options" title="More options">⋯</summary><div class="edmenu"><button type="button" class="plain" id="ntMode">Turn into a list</button><button type="button" class="plain" id="ntUncheck">Untick all</button><button type="button" class="plain" id="ntClear">Remove ticked items</button><button type="button" id="ntDel">Delete</button></div></details><button class="x" type="button" id="ntC" aria-label="Close">×</button></div>
+    <div class="ntmedia" id="ntMedia" hidden></div>
     <input id="ntT" class="ntt" placeholder="Title" aria-label="Title" maxlength="120" autocomplete="off">
     <textarea id="ntB" class="ntb" placeholder="Write something" aria-label="Note" rows="6"></textarea>
     <div id="ntL" hidden>
@@ -280,9 +290,45 @@
       <label class="ntadd"><span aria-hidden="true">+</span><input id="ntAdd" placeholder="Add an item" aria-label="Add an item" autocomplete="off" enterkeyhint="enter" maxlength="300"></label>
       <details class="ntdone" id="ntDoneW" hidden><summary id="ntDoneS"></summary><ul class="ntitems" id="ntDone"></ul></details>
     </div>
+    <div class="ntrec" id="ntRec" hidden><span class="dot" aria-hidden="true"></span><span id="ntRecT" role="timer" aria-live="off">0:00</span><span class="vh" id="ntRecS" aria-live="polite"></span><button type="button" class="btn acc" id="ntRecStop">Stop</button><button type="button" class="ghost" id="ntRecX">Cancel</button></div>
+    <p class="note ntmsg" id="ntMsg" role="status"></p>
+    <div class="ntlabels" id="ntLabels"></div>
+    <div class="nttools" role="group" aria-label="Add to the note"><button type="button" class="ntool" id="ntAddImg"></button><button type="button" class="ntool" id="ntAddDraw"></button><button type="button" class="ntool" id="ntAddRec"></button><button type="button" class="ntool" id="ntLbl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/></svg><span>Labels</span></button></div>
     <div class="ntcols" id="ntCol" role="radiogroup" aria-label="Colour"></div>
     <p class="note ntfoot" id="ntFoot"></p>
     <p class="vh" id="ntLive" aria-live="polite"></p><span class="vh" id="ntMoveHint">Drag it, or use the arrow keys, to move it</span>
+  </div>
+</dialog>
+<input type="file" id="nImgF" accept="image/*" hidden>
+<dialog id="draw" class="drawdlg" aria-label="Drawing">
+  <div class="drbar">
+    <button type="button" class="drb" id="drX" aria-label="Cancel">×</button>
+    <span class="drsp"></span>
+    <button type="button" class="drb" id="drUndo">Undo</button><button type="button" class="drb" id="drRedo">Redo</button>
+    <button type="button" class="btn acc" id="drOk">Done</button>
+  </div>
+  <div class="drwrap" id="drWrap"><canvas id="drC" role="img" aria-label="Drawing area: draw with a finger or the mouse"></canvas></div>
+  <div class="drbar drtools">
+    <div class="drpens" id="drPens" role="radiogroup" aria-label="Pen"></div>
+    <div class="drsizes" id="drSizes" role="radiogroup" aria-label="Thickness"></div>
+    <button type="button" class="drb" id="drErase" aria-pressed="false">Eraser</button>
+    <button type="button" class="drb" id="drClear">Clear</button>
+  </div>
+</dialog>
+<dialog id="lbl" class="sheet" aria-labelledby="lblH">
+  <div class="th">
+    <div class="thhead"><h2 id="lblH">Labels</h2><button class="x" type="button" id="lblC" aria-label="Close">×</button></div>
+    <div class="lbladd"><input id="lblNew" maxlength="30" placeholder="New label" aria-label="New label" autocomplete="off"><button type="button" class="ghost" id="lblAdd">Add</button></div>
+    <div class="lbllist" id="lblList" role="group" aria-label="Labels"></div>
+    <p class="note" id="lblNote"></p>
+    <div class="thfoot"><button type="button" class="btn acc" id="lblDone">Done</button></div>
+  </div>
+</dialog>
+<dialog id="lbls" class="sheet" aria-labelledby="lblsH">
+  <div class="th">
+    <div class="thhead"><h2 id="lblsH">Edit labels</h2><button class="x" type="button" id="lblsC" aria-label="Close">×</button></div>
+    <p class="note">Rename a label or delete it. The notes stay; only the label changes on all of them.</p>
+    <div class="lbllist" id="lblsList"></div>
   </div>
 </dialog>
 <dialog id="ed" class="sheet" aria-labelledby="edH">

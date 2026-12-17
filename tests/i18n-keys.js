@@ -48,6 +48,10 @@ export function codeKeys(){
   for(const m of fl.matchAll(/new Error\('((?:[^'\\]|\\.)*)'\)/g))keys.add(unq(`'${m[1]}'`));
   for(const m of read('js/ui/account.js').matchAll(/later\(([^)]*)\)/g))for(const t of texts(m[1]))keys.add(t);
   keys.add('Me');keys.add('Partner');
+  // names in lists shown through tr(): pens and thicknesses (drawing), kinds of note, what an attachment is
+  for(const m of read('js/ui/draw.js').matchAll(/\['#?[\w]+','([A-Z][a-z]+)'\]|\[\d+,'([A-Z][a-z]+)'\]/g))keys.add(m[1]||m[2]);
+  for(const m of read('js/ui/notes.js').matchAll(/\['(?:text|list|image|drawing|audio)','([A-Z][a-z]+)'\]/g))keys.add(m[1]);
+  for(const m of (read('js/ui/notemedia.js').match(/const kindName=[^\n]*/)||[''])[0].matchAll(/'(the [a-z]+)'/g))keys.add(m[1]);
   for(const m of (read('js/ui/notes.js').match(/CNAME=\{[^}]*\}/)||[''])[0].matchAll(/:'([^']+)'/g))keys.add(m[1]);    // note colours                                                                // nm(): the stand-in names
   for(const m of read('sync.js').matchAll(/'auth\/[^']+':\s*'((?:[^'\\]|\\.)*)'|'(?:permission-denied|unavailable)':\s*'((?:[^'\\]|\\.)*)'/g))keys.add(unq(`'${m[1]||m[2]}'`));
   return {keys,bad};

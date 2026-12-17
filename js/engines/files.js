@@ -104,6 +104,23 @@ export async function readQR(blobs){
   }
   return '';
 }
+// A note's picture or drawing: in colour, at most 1600 pixels on its longer side, small enough to share
+// (MEDIA_MAX). Returns {blob, w, h}, or null when the file isn't a picture.
+export const MEDIA_MAX=600000;
+export async function makeImage(src){
+  let bm;try{bm=src instanceof HTMLCanvasElement?src:await createImageBitmap(src)}catch(e){return null}
+  const W0=bm.width,H0=bm.height;if(!W0||!H0)return null;
+  for(let k=Math.min(1,1600/Math.max(W0,H0)),n=0;n<4;n++,k*=.8){
+    const w=Math.max(1,Math.round(W0*k)),h=Math.max(1,Math.round(H0*k)),cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,w,h);c.drawImage(bm,0,0,w,h);
+    for(const q of [.82,.7,.55]){
+      let b=await new Promise(ok=>cv.toBlob(ok,'image/webp',q));
+      if(!b||b.type!=='image/webp')b=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',q));     // Safari: no WebP
+      if(b&&b.size<=MEDIA_MAX)return {blob:b,w,h};
+    }
+  }
+  return null;
+}
 export async function makePic(blobs){
   const bms=[];for(const b of blobs.slice(0,6)){try{bms.push(await createImageBitmap(b))}catch(e){}}
   if(!bms.length)return null;

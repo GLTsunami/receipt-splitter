@@ -2,7 +2,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {newNote, edit, addItem, setItem, removeItem, clearDone, uncheckAll, toList, toText, visibleItems,
-  mergeNote, mergeNotes, sameNote, cleanNote, compact, sortNotes, searchNotes, listCount, moveItem, moveNote, between} from '../js/engines/notes.js';
+  mergeNote, mergeNotes, sameNote, cleanNote, compact, sortNotes, searchNotes, listCount, moveItem, moveNote, between,
+  addMedia, replaceMedia, removeMedia, visibleMedia, emptyNote, cleanLabels, setLabels, allLabels, renameLabel, removeLabel, hasLabel} from '../js/engines/notes.js';
 
 const texts=n=>visibleItems(n).todo.map(i=>i.text);
 
@@ -126,4 +127,39 @@ test('a note dragged to a new place, and into the pinned ones', ()=>{
   // notes from before they could be moved keep their order (by when they last changed)
   assert.deepEqual(sortNotes([{id:'x',updated:5,pinned:false},{id:'y',updated:9,pinned:false}]).map(n=>n.id),['y','x']);
   assert.equal(between(1,3),2);assert.equal(between(null,3),2);assert.equal(between(1,null),2);
+});
+
+test('pictures, drawings and recordings in a note', ()=>{
+  let n=newNote('n',1,'a',{title:''});
+  assert.ok(emptyNote(n));
+  n=addMedia(n,{id:'p1',kind:'image',type:'image/webp',w:800,h:600},2,'a');
+  assert.ok(!emptyNote(n));                                       // a picture alone is a note
+  n=addMedia(n,{id:'r1',kind:'audio',type:'audio/webm',dur:12},3,'a');
+  assert.deepEqual(visibleMedia(n).map(m=>m.id),['p1','r1']);
+  assert.equal(addMedia(n,{id:'p1',kind:'image'},4,'a'),n);       // the same one twice: nothing changes
+  assert.equal(addMedia(n,{id:'z',kind:'video'},4,'a'),n);        // only the three kinds
+  n=replaceMedia(n,'p1',{id:'p2',kind:'drawing',type:'image/webp'},5,'a');
+  assert.deepEqual(visibleMedia(n).map(m=>m.id),['p2','r1']);     // drawn on again: in the old one's place
+  n=removeMedia(n,'r1',6,'b');assert.deepEqual(visibleMedia(n).map(m=>m.id),['p2']);
+});
+
+test('a recording added on one phone and a picture on the other: both kept', ()=>{
+  const base=newNote('n',1,'a',{title:'Trip'});
+  const m=mergeNote(addMedia(base,{id:'a1',kind:'audio',type:'audio/webm'},5,'a'),addMedia(base,{id:'b1',kind:'image',type:'image/webp'},6,'b'));
+  assert.deepEqual(visibleMedia(m).map(x=>x.id).sort(),['a1','b1']);
+  const c=cleanNote({...m,media:[...m.media,{id:'bad',kind:'video'},{id:'x',kind:'image',type:'text/html'}]});
+  assert.deepEqual(c.media.map(x=>[x.id,x.type]).sort(),[['a1','audio/webm'],['b1','image/webp'],['x','image/webp']]);
+});
+
+test('labels: tidy names, in use, renamed and removed everywhere', ()=>{
+  assert.deepEqual(cleanLabels(['  Casa ','casa','Compras','',' ']),['Casa','Compras']);
+  let L=[setLabels(newNote('a',1,'a'),['Compras','Casa'],2,'a'),setLabels(newNote('b',1,'a'),['casa'],2,'a'),newNote('c',1,'a')];
+  assert.deepEqual(allLabels(L),[{name:'Casa',count:2},{name:'Compras',count:1}]);
+  assert.ok(hasLabel(L[1],'CASA'));
+  const apply=ch=>{for(const x of ch)L=L.map(y=>y.id===x.id?x:y)};
+  apply(renameLabel(L,'casa','Lar',3,'b'));assert.deepEqual(allLabels(L).map(l=>l.name),['Compras','Lar']);
+  apply(renameLabel(L,'Lar','Compras',4,'b'));assert.deepEqual(allLabels(L),[{name:'Compras',count:2}]);   // joined
+  apply(removeLabel(L,'compras',5,'a'));assert.deepEqual(allLabels(L),[]);
+  assert.equal(L.length,3);                                         // the notes stay
+  assert.deepEqual(searchNotes([setLabels(newNote('s',1,'a'),['Viagens'],2,'a'),newNote('t',1,'a')],'viagens').map(n=>n.id),['s']);
 });

@@ -48,13 +48,15 @@ service cloud.firestore {
         allow create, update: if isMember(hid) && validNote(request.resource.data);
       }
 
-      // a small picture of a receipt (under 160 KB, stored as text), read only when someone opens it
+      // a small picture of a receipt, or a note's picture, drawing or voice recording (stored as text,
+      // under about 650 KB), read only when someone opens it
       match /pics/{pid} {
         allow read, delete: if isMember(hid);
         allow create, update: if isMember(hid)
           && request.resource.data.keys().hasOnly(['data', 'type', 'created'])
-          && request.resource.data.data is string && request.resource.data.data.size() < 250000
-          && request.resource.data.type in ['image/webp', 'image/jpeg'];
+          && request.resource.data.data is string && request.resource.data.data.size() < 900000
+          && request.resource.data.type is string
+          && request.resource.data.type.matches('(image/(webp|jpeg|png)|audio/(webm|ogg|mp4|mpeg|aac))(;.*)?');
       }
     }
 

@@ -126,8 +126,10 @@ a.card:hover{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));transfor
 .hact b{display:block;font-size:17px}
 .hact small{display:block;color:var(--mute);font-size:13.5px;margin-top:2px}
 .hact.pend small{color:var(--acc);font-weight:600}
+/* on a wide screen, two columns that stack on their own (a tall card on one side leaves no gap on the
+   other): balance, the two buttons and this month on the left; notes and the latest on the right */
 @media(min-width:900px){#home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:16px;align-items:start}
-  #home>.phead,#home>.banner{grid-column:1/-1}.hbal,.hacts,.hlat{grid-column:1}.hmon{grid-column:2;grid-row:3/span 2}.hnotes{grid-column:2;grid-row:5/span 2}}
+  #home>.phead,#home>.banner{grid-column:1/-1}.hcl{grid-column:1}.hcr{grid-column:2}}
 @media(max-width:519px){.hacts{grid-template-columns:1fr}.hact{min-height:68px;padding:12px 14px}}
 .hmon{margin-bottom:12px}
 .hmon .chead b{font-size:18px}
@@ -241,6 +243,8 @@ a.card:hover{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));transfor
 .qx:hover{color:var(--ink)}
 .fchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-top:10px;padding:2px 2px 4px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
 .fchips::-webkit-scrollbar{display:none}
+/* with a mouse, a sideways strip can't be scrolled: the filters wrap onto more lines instead */
+@media(min-width:720px) and (pointer:fine){.fchips,.nlabels{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none}}
 .fchips>i{flex:none;width:1px;background:var(--line);margin:6px 2px}
 .fchip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:99px;padding:0 14px;min-height:36px;font-size:14px;white-space:nowrap;transition:background-color .2s,color .2s,border-color .2s}
 .fchip:hover{color:var(--ink);border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
@@ -697,3 +701,75 @@ html.i18n-wait body{visibility:hidden}
 .ndrag .ngrid:empty{min-height:84px;border:2px dashed color-mix(in srgb,var(--acc) 55%,var(--line));border-radius:calc(var(--r,8px)*1.5);display:grid;place-items:center;columns:auto}
 .ndrag .ngrid:empty::after{content:attr(data-hint);color:var(--mute2);font-size:14px}
 html.dragging,html.dragging *{cursor:grabbing!important}
+/* ----- a new note of any kind: the menu under "+ New" ----- */
+.nnew{position:relative}
+.nmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:200px;padding:6px;border:1px solid var(--line);border-radius:calc(var(--r,8px)*1.2);background:var(--card);box-shadow:0 14px 34px -12px rgba(0,0,0,.4)}
+.nmenu.up{top:auto;bottom:calc(100% + 6px);left:0;right:auto}
+.nmenu button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:8px 12px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;border-radius:var(--r,8px);cursor:pointer}
+.nmenu button:hover,.nmenu button:focus-visible{background:var(--card2)}
+.nmenu svg{width:20px;height:20px;color:var(--acc);flex:none}
+/* ----- labels ----- */
+.nlabels{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-6px 0 16px;padding:2px}
+.nlabels .fchip svg{width:14px;height:14px;margin-right:4px;vertical-align:-2px}
+.nlabels .fchip small{color:inherit;opacity:.75;margin-left:2px}
+.nlabels .edl{border-style:dashed}
+.nlabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.nlab{display:inline-block;font-size:12px;line-height:1.6;padding:0 8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ntlabels{display:flex;flex-wrap:wrap;gap:6px}.ntlabels:empty{display:none}
+.lbladd{display:flex;gap:8px;margin:12px 0}
+.lbladd input,.lblrow input{flex:1;min-width:0;border:1px solid var(--line);border-radius:var(--r,8px);background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:10px 12px}
+.lbllist{display:grid;gap:4px;max-height:50vh;overflow:auto}
+.lblopt{margin:0}
+.lblrow{display:flex;align-items:center;gap:10px;padding:4px 0}
+.lblrow small{color:var(--mute2);white-space:nowrap}
+.lblrow .x{width:40px;height:40px;border:0;background:none;color:var(--mute2);font-size:22px;border-radius:50%;cursor:pointer}
+.lblrow .x:hover{background:var(--card2);color:#c0392b}
+.thfoot{display:flex;justify-content:flex-end;margin-top:12px}
+/* ----- pictures, drawings and recordings ----- */
+.ncimg{display:block;margin:-12px -46px 10px -14px;border-radius:calc(var(--r,8px)*1.5) calc(var(--r,8px)*1.5) 0 0;overflow:hidden;background:var(--card2)}
+.ncimg img{display:block;width:100%;height:auto;max-height:260px;object-fit:cover}
+.ncimg.missing{min-height:60px}
+.ncimg.drw img{object-fit:contain;background:#fff}     /* a drawing shown whole */
+.ncaud{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--mute2);margin:4px 0}
+.ncaud svg{width:16px;height:16px;flex:none}
+.ntmedia{display:grid;gap:10px;margin-bottom:6px}
+.ntm{position:relative;margin:0;border-radius:var(--r,8px);overflow:hidden;background:var(--card2)}
+.ntimgb{display:block;width:100%;border:0;padding:0;background:none;cursor:zoom-in}
+.ntimgb img{display:block;width:100%;height:auto;max-height:60vh;object-fit:contain;background:#fff}
+.ntm .x,.ntaud .x{position:absolute;top:6px;right:6px;width:36px;height:36px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:20px;cursor:pointer}
+.ntm .drawon{position:absolute;left:8px;bottom:8px;min-height:36px;background:var(--card)}
+.ntaud{position:relative;display:flex;align-items:center;gap:10px;padding:8px 52px 8px 12px;border:1px solid var(--line);border-radius:var(--r,8px);background:var(--card)}
+.ntaud svg{width:20px;height:20px;color:var(--acc);flex:none}
+.ntaud audio{flex:1;min-width:0;height:40px}
+.ntaud .dur{font-size:13px;color:var(--mute2)}
+.ntaud .x{top:50%;transform:translateY(-50%);background:var(--card2);color:var(--ink)}
+.nmw .miss{display:none;padding:12px;font-size:13.5px;color:var(--mute2)}
+.nmw.missing .miss{display:block}.nmw.missing audio,.nmw.missing .dur{display:none}
+.ntrec{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r,8px);background:color-mix(in srgb,#d93025 10%,var(--card));margin-bottom:6px}
+.ntrec .dot{width:12px;height:12px;border-radius:50%;background:#d93025;animation:recb 1.2s infinite}
+@keyframes recb{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.ntrec .dot{animation:none}}
+.ntrec #ntRecT{font-variant-numeric:tabular-nums;font-weight:650;flex:1}
+.ntmsg{margin:0}.ntmsg:empty{display:none}
+.nttools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.ntool{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.ntool:hover,.ntool:focus-visible{background:var(--card2)}
+.ntool svg{width:18px;height:18px;color:var(--acc)}
+/* ----- the drawing window, full screen ----- */
+dialog.drawdlg{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink);display:none;flex-direction:column}
+dialog.drawdlg[open]{display:flex}
+.drbar{display:flex;align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));flex-wrap:wrap}
+.drbar:first-child{padding-top:calc(8px + env(safe-area-inset-top))}
+.drsp{flex:1}
+.drb{min-height:40px;min-width:40px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+#drX{font-size:22px;padding:0}
+.drb[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.drb:disabled{opacity:.4;cursor:default}
+.drwrap{flex:1;min-height:0;display:grid;place-items:center;padding:0 10px;overflow:hidden}
+#drC{max-width:100%;max-height:100%;background:#fff;border-radius:var(--r,8px);box-shadow:0 0 0 1px var(--line);touch-action:none;cursor:crosshair}
+.drpens,.drsizes{display:flex;gap:6px}
+.drpen{width:34px;height:34px;border-radius:50%;border:2px solid var(--card);background:var(--pc);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.drpen[aria-checked=true]{outline:3px solid var(--ink);outline-offset:2px}
+.drsize{width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--card);cursor:pointer;padding:0}
+.drsize i{display:block;border-radius:50%;background:var(--ink)}
+.drsize[aria-checked=true]{outline:3px solid var(--ink);outline-offset:1px}

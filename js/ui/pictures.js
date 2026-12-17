@@ -3,7 +3,7 @@
 import {cleanRc, picOf, rcOfEntry} from '../engines/ledger.js';
 import {DAY, PIC_KEEP, PICS} from '../engines/pics.js';
 import {tr} from '../lang.js';
-import {LG, S, synced} from '../state.js';
+import {LG, NOTES, S, synced} from '../state.js';
 import {toast} from './feedback.js';
 import {$, withTimeout} from '../util.js';
 
@@ -22,7 +22,7 @@ export async function upPic(id){
   let r=null;try{r=await PICS.get(id)}catch(e){}
   if(!r||!r.blob||r.up)return !!(r&&r.up);
   try{await withTimeout(RSSync.putPic(id,r.blob),30000);r.up=true;await PICS.put(r);return true}
-  catch(e){if(e&&e.code==='permission-denied'&&!picWarned){picWarned=true;toast(tr('Receipt pictures can\'t go to the shared list yet: the Firestore rules need publishing again (see firestore.rules).'),false)}throw e}
+  catch(e){if(e&&e.code==='permission-denied'&&!picWarned){picWarned=true;toast(tr('Pictures and recordings can\'t go to the shared list yet: the Firestore rules need publishing again (see firestore.rules).'),false)}throw e}
 }
 let zoomURL=null;
 export function zoomOpen(src){const z=$('#zoom');$('#zimg').src=src;z.scrollTop=0;if(!z.open)z.showModal()}
@@ -53,19 +53,26 @@ export async function tidyPics(){
     const recs=await PICS.all(),now=Date.now(),cut=new Date(now-365*DAY).toISOString().slice(0,10);
     const used=new Map();for(const e of LG.entries)if(picOf(e))used.set(picOf(e),e);
     const keep=new Set([S.receipt.pic,S.draft&&S.draft.R.pic].filter(Boolean));
+    // notes' pictures, drawings and recordings: kept while the note has them (and for 2 days after,
+    // for undo); those let go are listed in noteGone, to take out of the shared list too
+    const noteMedia=new Set(),noteGone=new Set();
+    for(const n of NOTES.list)for(const m of n.media||[]){const off=n.deleted||m.x,since=Math.max(m.u||0,n.deleted?(n.t&&n.t.deleted)||0:0);
+      if(!off||now-since<2*DAY)noteMedia.add(m.id);else noteGone.add(m.id)}
+    for(const id of noteMedia)keep.add(id);
     // deleted (past the time to undo) or more than a year old
     const expired=e=>(e.deleted&&now-(e.updated||0)>2*DAY)||e.date<cut;
     // 1. send up pictures of saved expenses that haven't reached the shared list
-    for(const r of recs){const e=used.get(r.id);if(e&&!r.up&&!expired(e)){try{await upPic(r.id)}catch(err){break}}}
+    for(const r of recs){const e=used.get(r.id);if(((e&&!expired(e))||noteMedia.has(r.id))&&!r.up){try{await upPic(r.id)}catch(err){break}}}
     // 2. off this device: expired, receipts read but never saved (after 2 days), and beyond the PIC_KEEP most recently used that are safe in the shared list
     const del=new Set();
-    for(const r of recs){if(keep.has(r.id))continue;const e=used.get(r.id);if(e?expired(e):now-r.created>2*DAY)del.add(r.id)}
+    for(const r of recs){if(keep.has(r.id))continue;const e=used.get(r.id);if(noteGone.has(r.id)||(e?expired(e):now-r.created>2*DAY))del.add(r.id)}
     recs.filter(r=>r.up&&!del.has(r.id)&&!keep.has(r.id)).sort((a,b)=>b.used-a.used).slice(PIC_KEEP).forEach(r=>del.add(r.id));
     for(const id of del)await PICS.del(id).catch(()=>{});
     // 3. out of the shared list: pictures of expired expenses, once each
     if(synced()&&navigator.onLine&&RSSync.delPic){
       let gone;try{gone=new Set(JSON.parse(localStorage.getItem(PIC_GONE))||[])}catch(e){gone=new Set()}
-      let n=0;for(const [id,e] of used)if(expired(e)&&!gone.has(id)&&n<50){n++;try{await withTimeout(RSSync.delPic(id),15000);gone.add(id)}catch(err){break}}
+      let n=0;const out=[...[...used].filter(([,e])=>expired(e)).map(([id])=>id),...noteGone];
+      for(const id of out)if(!gone.has(id)&&n<50){n++;try{await withTimeout(RSSync.delPic(id),15000);gone.add(id)}catch(err){break}}
       try{localStorage.setItem(PIC_GONE,JSON.stringify([...gone].slice(-800)))}catch(e){}
     }
   }catch(e){}

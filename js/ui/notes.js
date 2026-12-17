@@ -1,16 +1,20 @@
 // The Notes page, the note window and the notes card on Home: shared notes and checklists.
 // All changes go through js/engines/notes.js; this module draws them, saves and sends them.
-import {addItem, cleanNote, clearDone, COLORS, compact, edit, listCount, mergeNotes, moveItem, moveNote, newNote, removeItem, searchNotes, setItem, sortNotes, toList, toText, uncheckAll, visibleItems} from '../engines/notes.js';
+import {addItem, addMedia, cleanNote, clearDone, COLORS, compact, edit, emptyNote, hasLabel, listCount, mergeNotes, moveItem, moveNote, newNote, removeItem, removeMedia, replaceMedia, searchNotes, setItem, setLabels, sortNotes, toList, toText, uncheckAll, visibleItems, visibleMedia} from '../engines/notes.js';
 import {LOC, tr} from '../lang.js';
 import {nm, NOTES, notesNews, nsave, pushNote, SYNC, synced} from '../state.js';
 import {dragging, say, sortable} from './drag.js';
+import {openDraw} from './draw.js';
 import {newMark} from './expenses.js';
 import {toast} from './feedback.js';
+import {labelChips, labelFilter, openLabels, renderLabelChips} from './labels.js';
+import {cardMedia, drawingMedia, drawMedia, fillMedia, imageMedia, mediaBlob, mediaLine, record, recording, stopRecording} from './notemedia.js';
+import {zoomOpen} from './pictures.js';
 import {$, esc, uid} from '../util.js';
 
 // the colours a note can have (shown as a tint of the theme's own card colour)
 const CNAME={'':'Default',yellow:'Yellow',green:'Green',blue:'Blue',pink:'Pink',purple:'Purple',grey:'Grey'};
-const me=()=>synced()&&SYNC.me||'';
+export const me=()=>synced()&&SYNC.me||'';
 let NQ='',NNEWS=new Map();
 
 // ----- saving: on this device at once, to the shared list a moment later (typing doesn't send every key) -----
@@ -22,34 +26,36 @@ function commit(n){
   clearTimeout(sendT.get(n.id));sendT.set(n.id,setTimeout(()=>{sendT.delete(n.id);const x=NOTES.list.find(y=>y.id===n.id);if(x)pushNote(x)},700));
 }
 const byId=id=>NOTES.list.find(n=>n.id===id);
-const emptyNote=n=>!n.title.trim()&&!n.body.trim()&&!visibleItems(n).todo.length&&!visibleItems(n).done.length;
+// for the labels window (ui/labels.js), changing notes other than the open one
+export const commitNote=n=>commit(n);
 
 // ----- the cards -----
 function notePreview(n){
   if(n.list){const {todo,done}=visibleItems(n),shown=todo.slice(0,8);
     return `<ul class="nck">${shown.map(i=>`<li>${esc(i.text)}</li>`).join('')}</ul>${todo.length>shown.length?`<small>${esc(tr('and {n} more',{n:todo.length-shown.length}))}</small>`:''}${done.length?`<small>${esc(tr.n(done.length,'{n} ticked item','{n} ticked items'))}</small>`:''}${!todo.length&&!done.length?`<small>${tr('Empty list')}</small>`:''}`}
   const lines=n.body.split('\n').filter(s=>s.trim()).slice(0,8);
-  return lines.length?`<p class="nprev">${lines.map(esc).join('<br>')}</p>`:`<small>${tr('Empty note')}</small>`;
+  return lines.length?`<p class="nprev">${lines.map(esc).join('<br>')}</p>`:visibleMedia(n).length?'':`<small>${tr('Empty note')}</small>`;
 }
 // A card: the note (a button that opens it) and, always in sight, its pin (pressed when pinned).
 // The pin's name is the same either way, with the note's title; aria-pressed says whether it is pinned.
 const noteName=n=>n.title||tr(n.list?'Untitled list':'Untitled note');
-const cardHTML=n=>`<div class="ncard${n.color?' nc-'+n.color:''}${n.pinned?' pinned':''}" data-id="${esc(n.id)}"><button type="button" class="nopen" aria-describedby="nMoveHint">${n.title?`<b>${esc(n.title)}</b>`:''}${notePreview(n)}${NNEWS.has(n.id)?`<span class="nnew">${newMark(NNEWS.get(n.id))}</span>`:''}</button><button type="button" class="npin" aria-pressed="${!!n.pinned}" aria-label="${esc(tr('Pin {a}',{a:noteName(n)}))}" title="${esc(tr(n.pinned?'Unpin':'Pin'))}">${PINSVG}</button></div>`;
+const cardHTML=n=>`<div class="ncard${n.color?' nc-'+n.color:''}${n.pinned?' pinned':''}" data-id="${esc(n.id)}"><button type="button" class="nopen" aria-describedby="nMoveHint">${cardMedia(n)}${n.title?`<b>${esc(n.title)}</b>`:''}${notePreview(n)}${n.labels&&n.labels.length?`<span class="nlabs">${labelChips(n)}</span>`:''}${NNEWS.has(n.id)?`<span class="nnew">${newMark(NNEWS.get(n.id))}</span>`:''}</button><button type="button" class="npin" aria-pressed="${!!n.pinned}" aria-label="${esc(tr('Pin {a}',{a:noteName(n)}))}" title="${esc(tr(n.pinned?'Unpin':'Pin'))}">${PINSVG}</button></div>`;
 export function renderNotes(){
   if(dragging())return;          // drawn again when the drag ends
   const N=notesNews();NNEWS=N.kind;
   const dot=$('#navNotesNew');dot.hidden=!NNEWS.size;
-  const all=sortNotes(NOTES.list.slice()),L=searchNotes(all,NQ),pin=L.filter(n=>n.pinned),oth=L.filter(n=>!n.pinned);
+  // a label chosen above the notes shows only that label's
+  const all=sortNotes(NOTES.list.slice()),lf=labelFilter(),L=searchNotes(all,NQ).filter(n=>!lf||hasLabel(n,lf)),pin=L.filter(n=>n.pinned),oth=L.filter(n=>!n.pinned);
   $('#nPin').hidden=!pin.length;$('#nPinG').innerHTML=pin.map(cardHTML).join('');
   $('#nOthG').innerHTML=oth.map(cardHTML).join('');$('#nOthH').hidden=!pin.length||!oth.length;
   $('#nEmpty').hidden=!!all.length;$('#nFind').hidden=!all.length;$('#nNone').hidden=!all.length||!!L.length;
-  renderHomeNotes(all);
+  renderHomeNotes(all);renderLabelChips();fillMedia($('#notes'));
   if(ntDlg.open)ntFill(false);
 }
 // Home: the pinned notes first, then the latest, three at most
 function renderHomeNotes(all){
   const H=all.slice(0,3);
-  $('#hNotes').innerHTML=H.length?H.map(n=>{const c=listCount(n),sub=n.list?(c.todo?tr.n(c.todo,'{n} to do','{n} to do'):tr('All ticked')):(n.body.split('\n').find(s=>s.trim())||'');
+  $('#hNotes').innerHTML=H.length?H.map(n=>{const c=listCount(n),sub=n.list?(c.todo?tr.n(c.todo,'{n} to do','{n} to do'):tr('All ticked')):(n.body.split('\n').find(s=>s.trim())||mediaLine(n));
     return `<li><button type="button" class="lrow" data-note="${esc(n.id)}"><span class="lt"><b>${n.pinned?`<span class="vh">${tr('Pinned note')}: </span>`:''}${esc(n.title||(n.list?tr('Untitled list'):tr('Untitled note')))}</b><small>${NNEWS.has(n.id)?newMark(NNEWS.get(n.id)):''}${esc(sub)}</small></span>${n.pinned?`<span class="npinm" aria-hidden="true">${PINSVG}</span>`:''}</button></li>`}).join('')
     :`<li class="empty">${tr('A shopping list, or anything you both need to remember.')}</li>`;
 }
@@ -81,6 +87,7 @@ function ntFill(all){
     if(!dragging()){drawItems($('#ntTodo'),todo,editing,true);drawItems($('#ntDone'),done,editing)}
     $('#ntDoneW').hidden=!done.length;$('#ntDoneS').textContent=tr.n(done.length,'{n} ticked item','{n} ticked items');
   }
+  drawMedia(n);$('#ntLabels').innerHTML=labelChips(n);
   ntDlg.className='sheet ntdlg'+(n.color?' nc-'+n.color:'');
   $('#ntCol').innerHTML=COLORS.map(c=>`<button type="button" role="radio" class="ncsw${c?' nc-'+c:''}" data-c="${c}" aria-checked="${n.color===c}" title="${esc(tr(CNAME[c]))}"><span class="vh">${esc(tr(CNAME[c]))}</span></button>`).join('');
   const when=n.updated?new Date(n.updated).toLocaleString(LOC,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
@@ -117,7 +124,7 @@ $('#ntDel').onclick=()=>{const n=cur;ntDlg.close();if(isNew)return;
 $('#ntC').onclick=()=>ntDlg.close();
 ntDlg.addEventListener('click',e=>{if(e.target===ntDlg)ntDlg.close()});
 // closing: a note left empty goes (as an empty note does in a paper notebook), and changes go up now
-ntDlg.addEventListener('close',()=>{const n=byId(cur.id);
+ntDlg.addEventListener('close',()=>{if(recording())stopRecording(false);$('#ntMsg').textContent='';const n=byId(cur.id);
   if(n&&emptyNote(n)&&!n.deleted)change((x,t,b)=>edit(x,{deleted:true},t,b));
   const x=byId(cur.id);if(x&&sendT.has(x.id)){clearTimeout(sendT.get(x.id));sendT.delete(x.id);pushNote(x)}});
 document.addEventListener('click',e=>{const m=$('#ntMore');if(m.open&&!m.contains(e.target))m.open=false});
@@ -161,8 +168,51 @@ for(const g of ['#nPinG','#nOthG'])$(g).addEventListener('keydown',e=>{
   say($('#nLive'),tr('{a}: place {p} of {n}',{a:noteName(grp[k]),p:to+1,n:grp.length}))});
 
 // ----- page and Home -----
-$('#nNewText').onclick=()=>startNote({});
-$('#nNewList').onclick=$('#hNewList').onclick=()=>startNote({list:true});
+// ----- a new note, of any kind: one button, a menu (as in Google Keep) -----
+const ICON={text:'<path d="M4 6h16M4 12h16M4 18h10"/>',list:'<rect x="3" y="4" width="6" height="6" rx="1"/><path d="m4.5 7 1.5 1.5L8.5 5.5M12 7h9M3 15h6v6H3zM12 18h9"/>',
+  image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/>',drawing:'<path d="M15 4l5 5L9 20H4v-5z"/><path d="M13 6l5 5"/>',
+  audio:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'};
+const KIND=[['text','Text'],['list','List'],['image','Image'],['drawing','Drawing'],['audio','Audio']];
+const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+for(const [b,m] of [['#nNew','#nNewMenu'],['#hNewBtn','#hNewMenu']]){const btn=$(b),menu=$(m);
+  menu.innerHTML=KIND.map(([k,n])=>`<button type="button" role="menuitem" data-k="${k}" tabindex="-1">${icon(k)}<span>${tr(n)}</span></button>`).join('');
+  const items=()=>[...menu.querySelectorAll('[role=menuitem]')];
+  const open=v=>{menu.hidden=!v;btn.setAttribute('aria-expanded',v);if(v)items()[0].focus()};
+  btn.onclick=()=>open(menu.hidden);
+  menu.addEventListener('keydown',e=>{const L=items(),k=L.indexOf(document.activeElement);
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();L[(k+(e.key==='ArrowDown'?1:L.length-1))%L.length].focus()}
+    else if(e.key==='Home'||e.key==='End'){e.preventDefault();L[e.key==='Home'?0:L.length-1].focus()}
+    else if(e.key==='Escape'){e.preventDefault();open(false);btn.focus()}
+    else if(e.key==='Tab')open(false)});
+  menu.onclick=e=>{const it=e.target.closest('[data-k]');if(!it)return;open(false);newOf(it.dataset.k)};
+  document.addEventListener('click',e=>{if(!menu.hidden&&!btn.contains(e.target)&&!menu.contains(e.target))open(false)});
+}
+let imgFor=null;
+function newOf(k){
+  if(k==='text')startNote({});
+  else if(k==='list')startNote({list:true});
+  else if(k==='image'){imgFor='new';$('#nImgF').click()}
+  else if(k==='drawing')openDraw(null).then(cv=>cv&&drawingMedia(cv)).then(m=>{if(m){startNote({});addTo(cur.id,m)}});
+  else if(k==='audio'){startNote({});const id=cur.id;record(m=>addTo(id,m))}
+}
+// a picture, drawing or recording added to a note (by id: a recording may finish after its window closed)
+function addTo(id,m){const n=byId(id)||(cur&&cur.id===id?cur:null);if(!n)return;
+  const x=addMedia(n,m,Date.now(),me());if(cur&&cur.id===id){cur=x;isNew=false}commit(x);if(ntDlg.open&&cur.id===id)ntFill(false)}
+$('#nImgF').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(imgFor==='new'){startNote({});}const id=cur.id;$('#ntMsg').textContent=tr('Making the picture…');
+  const m=await imageMedia(f);if(m){$('#ntMsg').textContent='';addTo(id,m)}};
+// the note window's own buttons: add a picture, a drawing, a recording; its labels
+for(const [id,k,n] of [['#ntAddImg','image','Image'],['#ntAddDraw','drawing','Drawing'],['#ntAddRec','audio','Audio']])$(id).innerHTML=`${icon(k)}<span>${tr(n)}</span>`;
+$('#ntAddImg').onclick=()=>{imgFor='add';$('#nImgF').click()};
+$('#ntAddDraw').onclick=()=>{const id=cur.id;openDraw(null).then(cv=>cv&&drawingMedia(cv)).then(m=>{if(m)addTo(id,m)})};
+$('#ntAddRec').onclick=()=>{const id=cur.id;record(m=>addTo(id,m))};
+$('#ntLbl').onclick=()=>openLabels(cur,labels=>{change((n,t,b)=>setLabels(n,labels,t,b));ntFill(false)});
+$('#ntMedia').onclick=async e=>{const w=e.target.closest('[data-id]');if(!w)return;const mid=w.dataset.id;
+  if(e.target.closest('[data-see]')){const img=w.querySelector('img');if(img&&img.src)zoomOpen(img.src)}
+  else if(e.target.closest('[data-rm]')){change((n,t,b)=>removeMedia(n,mid,t,b));ntFill(false);$('#ntMsg').textContent=tr('Removed')}
+  else if(e.target.closest('[data-redraw]')){const id=cur.id,blob=await mediaBlob(mid).catch(()=>null);if(!blob)return;
+    const cv=await openDraw(blob);if(!cv)return;const m=await drawingMedia(cv);if(!m)return;
+    const n=byId(id);if(n){const x=replaceMedia(n,mid,m,Date.now(),me());if(cur.id===id)cur=x;commit(x);ntFill(false)}}};
 $('#nStart').onclick=()=>{startNote({list:true,title:tr('Shopping list'),pinned:true});$('#ntAdd').focus()};
 $('#nq').addEventListener('input',e=>{NQ=e.target.value;renderNotes()});
 // a card's pin pins or unpins it there and then; the rest of the card opens the note
