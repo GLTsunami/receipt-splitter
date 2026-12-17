@@ -228,6 +228,12 @@ export function removeLabel(list,name,now,by){
   const out=[];for(const n of list)if(!n.deleted&&hasLabel(n,name)){const m=setLabels(n,labelsOf(n).filter(l=>lkey(l)!==lkey(name)),now,by);if(m!==n)out.push(m)}
   return out;
 }
+// several notes deleted (or brought back) at once; returns the notes changed
+export function setDeleted(list,ids,deleted,now,by){
+  const want=new Set(ids),out=[];
+  for(const n of list)if(want.has(n.id)&&!!n.deleted!==!!deleted)out.push(edit(n,{deleted:!!deleted},now,by));
+  return out;
+}
 export function searchNotes(list,q){
   const words=norm(q).split(/\s+/).filter(Boolean);if(!words.length)return list;
   return list.filter(n=>{const h=norm([n.title,n.body,...labelsOf(n),...visibleItems(n).todo.map(i=>i.text),...visibleItems(n).done.map(i=>i.text)].join(' '));return words.every(w=>h.includes(w))});

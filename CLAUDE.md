@@ -177,6 +177,9 @@ came first; shared notes and lists (a shopping list) next. More tools will follo
   synced field (`moveNote`, higher first, new notes go first; notes from before have none and sort by
   `updated`). Places between neighbours are halfway (`between`), numbered again when no room is left.
   Not while searching. An existing list opens at its top without the keyboard; a new one is ready to type.
+  Choosing several notes: "Select" on the Notes page; a tap then chooses a card instead of opening it (the
+  pins give way to a tick), a bar shows how many, "Select all" and Delete (one undo brings them all back;
+  `setDeleted` in the engine). Done, Escape or leaving the page stops it. No dragging meanwhile.
 - **New since you last looked:** `unseen(entries,me,since)` (ledger engine) finds the entries the other
   person added or changed (by `by`, the last one to save it) after `seen.at` (localStorage
   `receipt-splitter-seen`, started at the first run so older history isn't news). Home shows a line,

@@ -773,3 +773,13 @@ dialog.drawdlg[open]{display:flex}
 .drsize{width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--card);cursor:pointer;padding:0}
 .drsize i{display:block;border-radius:50%;background:var(--ink)}
 .drsize[aria-checked=true]{outline:3px solid var(--ink);outline-offset:1px}
+
+/* choosing several notes (to delete them at once) */
+.nselbar{position:sticky;top:var(--toph,64px);z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 -6px 14px;padding:8px 6px;background:var(--bg);border-bottom:1px solid var(--line)}
+.nselbar b{flex:1;min-width:8em;font-size:16px}
+.nchk{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;border:2px solid var(--mute2);background:var(--card);display:grid;place-items:center;pointer-events:none}
+.nchk svg{width:15px;height:15px;opacity:0}
+.ncard.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.ncard.on .nchk{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.ncard.on .nchk svg{opacity:1}
+@media(max-width:520px){.nselbar b{flex-basis:100%;order:-1}#nSelDel{margin-left:auto}}

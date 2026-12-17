@@ -96,8 +96,9 @@
 </main>
 
 <main id="notes" class="page" hidden>
-  <div class="phead"><h1>Notes</h1><div class="acts nnew"><button class="btn acc" id="nNew" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="nNewMenu">+ New</button><div class="nmenu" id="nNewMenu" role="menu" hidden></div></div></div>
+  <div class="phead"><h1>Notes</h1><div class="acts nnew"><button class="ghost" id="nSelect" type="button" hidden>Select</button><button class="btn acc" id="nNew" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="nNewMenu">+ New</button><div class="nmenu" id="nNewMenu" role="menu" hidden></div></div></div>
   <label class="srch nsrch" id="nFind"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="nq" type="search" placeholder="Search notes and lists" autocomplete="off" enterkeyhint="search" aria-label="Search notes"></label>
+  <div class="nselbar" id="nSel" role="group" aria-labelledby="nSelN" hidden><button type="button" class="ghost" id="nSelX">Done</button><b id="nSelN" aria-live="polite"></b><button type="button" class="ghost" id="nSelAll">Select all</button><button type="button" class="btn" id="nSelDel" disabled>Delete</button></div>
   <div class="nlabels" id="nLabels" role="group" aria-label="Labels" hidden></div>
   <section id="nPin" hidden><h2 class="nh">Pinned</h2><div class="ngrid" id="nPinG"></div></section>
   <section id="nOth"><h2 class="nh" id="nOthH" hidden>Others</h2><div class="ngrid" id="nOthG"></div></section>

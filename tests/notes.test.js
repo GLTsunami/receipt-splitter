@@ -1,7 +1,7 @@
 // Notes engine: npm test
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {newNote, edit, addItem, setItem, removeItem, clearDone, uncheckAll, toList, toText, visibleItems,
+import {newNote, edit, setDeleted, addItem, setItem, removeItem, clearDone, uncheckAll, toList, toText, visibleItems,
   mergeNote, mergeNotes, sameNote, cleanNote, compact, sortNotes, searchNotes, listCount, moveItem, moveNote, between,
   addMedia, replaceMedia, removeMedia, visibleMedia, emptyNote, cleanLabels, setLabels, allLabels, renameLabel, removeLabel, hasLabel} from '../js/engines/notes.js';
 
@@ -162,4 +162,18 @@ test('labels: tidy names, in use, renamed and removed everywhere', ()=>{
   apply(removeLabel(L,'compras',5,'a'));assert.deepEqual(allLabels(L),[]);
   assert.equal(L.length,3);                                         // the notes stay
   assert.deepEqual(searchNotes([setLabels(newNote('s',1,'a'),['Viagens'],2,'a'),newNote('t',1,'a')],'viagens').map(n=>n.id),['s']);
+});
+
+test('several notes deleted at once, and brought back', ()=>{
+  const a=newNote('a',1,'x',{title:'A'}),b=newNote('b',1,'x',{title:'B'}),c=newNote('c',1,'x',{title:'C'});
+  const gone=setDeleted([a,b,c],['a','c','zz'],true,5,'y');
+  assert.deepEqual(gone.map(n=>n.id),['a','c']);
+  assert.ok(gone.every(n=>n.deleted&&n.updated===5&&n.by==='y'));
+  const list=[gone[0],b,gone[1]];
+  assert.deepEqual(sortNotes(list).map(n=>n.id),['b']);
+  assert.equal(setDeleted(list,['b'],false,6,'y').length,0);   // already there: nothing changes
+  const back=setDeleted(list,['a','c'],false,7,'x');
+  assert.ok(back.every(n=>!n.deleted));
+  // the other phone keeps the deletion when it merges
+  assert.equal(mergeNote(a,gone[0]).deleted,true);
 });

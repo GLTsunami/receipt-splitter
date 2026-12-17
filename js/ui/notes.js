@@ -1,6 +1,6 @@
 // The Notes page, the note window and the notes card on Home: shared notes and checklists.
 // All changes go through js/engines/notes.js; this module draws them, saves and sends them.
-import {addItem, addMedia, cleanNote, clearDone, COLORS, compact, edit, emptyNote, hasLabel, listCount, mergeNotes, moveItem, moveNote, newNote, removeItem, removeMedia, replaceMedia, searchNotes, setItem, setLabels, sortNotes, toList, toText, uncheckAll, visibleItems, visibleMedia} from '../engines/notes.js';
+import {addItem, addMedia, cleanNote, clearDone, COLORS, compact, edit, emptyNote, hasLabel, listCount, mergeNotes, moveItem, moveNote, newNote, removeItem, removeMedia, replaceMedia, searchNotes, setDeleted, setItem, setLabels, sortNotes, toList, toText, uncheckAll, visibleItems, visibleMedia} from '../engines/notes.js';
 import {LOC, tr} from '../lang.js';
 import {nm, NOTES, notesNews, nsave, pushNote, SYNC, synced} from '../state.js';
 import {dragging, say, sortable} from './drag.js';
@@ -16,6 +16,8 @@ import {$, esc, uid} from '../util.js';
 const CNAME={'':'Default',yellow:'Yellow',green:'Green',blue:'Blue',pink:'Pink',purple:'Purple',grey:'Grey'};
 export const me=()=>synced()&&SYNC.me||'';
 let NQ='',NNEWS=new Map();
+// choosing several notes: null, or the ids chosen
+let SEL=null;
 
 // ----- saving: on this device at once, to the shared list a moment later (typing doesn't send every key) -----
 const sendT=new Map();
@@ -39,7 +41,8 @@ function notePreview(n){
 // A card: the note (a button that opens it) and, always in sight, its pin (pressed when pinned).
 // The pin's name is the same either way, with the note's title; aria-pressed says whether it is pinned.
 const noteName=n=>n.title||tr(n.list?'Untitled list':'Untitled note');
-const cardHTML=n=>`<div class="ncard${n.color?' nc-'+n.color:''}${n.pinned?' pinned':''}" data-id="${esc(n.id)}"><button type="button" class="nopen" aria-describedby="nMoveHint">${cardMedia(n)}${n.title?`<b>${esc(n.title)}</b>`:''}${notePreview(n)}${n.labels&&n.labels.length?`<span class="nlabs">${labelChips(n)}</span>`:''}${NNEWS.has(n.id)?`<span class="nnew">${newMark(NNEWS.get(n.id))}</span>`:''}</button><button type="button" class="npin" aria-pressed="${!!n.pinned}" aria-label="${esc(tr('Pin {a}',{a:noteName(n)}))}" title="${esc(tr(n.pinned?'Unpin':'Pin'))}">${PINSVG}</button></div>`;
+const CHK='<span class="nchk" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span>';
+const cardHTML=n=>`<div class="ncard${n.color?' nc-'+n.color:''}${n.pinned?' pinned':''}${SEL&&SEL.has(n.id)?' on':''}" data-id="${esc(n.id)}"><button type="button" class="nopen" ${SEL?`aria-pressed="${SEL.has(n.id)}"`:'aria-describedby="nMoveHint"'}>${cardMedia(n)}${n.title?`<b>${esc(n.title)}</b>`:''}${notePreview(n)}${n.labels&&n.labels.length?`<span class="nlabs">${labelChips(n)}</span>`:''}${NNEWS.has(n.id)?`<span class="nnew">${newMark(NNEWS.get(n.id))}</span>`:''}</button>${SEL?CHK:`<button type="button" class="npin" aria-pressed="${!!n.pinned}" aria-label="${esc(tr('Pin {a}',{a:noteName(n)}))}" title="${esc(tr(n.pinned?'Unpin':'Pin'))}">${PINSVG}</button>`}</div>`;
 export function renderNotes(){
   if(dragging())return;          // drawn again when the drag ends
   const N=notesNews();NNEWS=N.kind;
@@ -49,6 +52,7 @@ export function renderNotes(){
   $('#nPin').hidden=!pin.length;$('#nPinG').innerHTML=pin.map(cardHTML).join('');
   $('#nOthG').innerHTML=oth.map(cardHTML).join('');$('#nOthH').hidden=!pin.length||!oth.length;
   $('#nEmpty').hidden=!!all.length;$('#nFind').hidden=!all.length;$('#nNone').hidden=!all.length||!!L.length;
+  $('#nSelect').hidden=!all.length||!!SEL;selBar(L);
   renderHomeNotes(all);renderLabelChips();fillMedia($('#notes'));
   if(ntDlg.open)ntFill(false);
 }
@@ -153,14 +157,14 @@ $('#ntTodo').addEventListener('keydown',e=>{const g=e.target.closest('.grip');if
   say($('#ntLive'),tr('{a}: place {p} of {n}',{a:todo[k].text,p:to+1,n:todo.length}))});
 // a note dropped among the pinned ones is pinned, among the others unpinned
 const moveCard=(id,above,below,pinned)=>{for(const n of moveNote(NOTES.list,id,above,below,pinned,Date.now(),me()))commit(n)};
-sortable($('#notes'),{item:'.ncard',hold:350,lists:()=>[$('#nPinG'),$('#nOthG')],can:()=>!NQ,
+sortable($('#notes'),{item:'.ncard',hold:350,lists:()=>[$('#nPinG'),$('#nOthG')],can:()=>!NQ&&!SEL,
   start:()=>{$('#notes').classList.add('ndrag');$('#nPin').hidden=false;$('#nOthH').hidden=false;
     $('#nPinG').dataset.hint=tr('Drop here to pin');$('#nOthG').dataset.hint=tr('Drop here to unpin')},
   drop:(id,above,below,list)=>moveCard(id,above,below,list===$('#nPinG')),
   end:()=>{$('#notes').classList.remove('ndrag');renderNotes()}});
 // Alt and an arrow key on a card move it a place earlier or later among its own (pinned or not)
 for(const g of ['#nPinG','#nOthG'])$(g).addEventListener('keydown',e=>{
-  if(!e.altKey||!/^Arrow(Up|Down|Left|Right)$/.test(e.key)||NQ)return;const c=e.target.closest('.ncard');if(!c)return;e.preventDefault();
+  if(!e.altKey||!/^Arrow(Up|Down|Left|Right)$/.test(e.key)||NQ||SEL)return;const c=e.target.closest('.ncard');if(!c)return;e.preventDefault();
   const pin=g==='#nPinG',grp=sortNotes(NOTES.list.slice()).filter(n=>!!n.pinned===pin),k=grp.findIndex(n=>n.id===c.dataset.id),to=k+(/Up|Left/.test(e.key)?-1:1);
   if(to<0||to>=grp.length)return;const rest=grp.filter(n=>n.id!==c.dataset.id);
   moveCard(c.dataset.id,rest[to-1]?rest[to-1].id:null,rest[to]?rest[to].id:null,pin);
@@ -217,10 +221,33 @@ $('#nStart').onclick=()=>{startNote({list:true,title:tr('Shopping list'),pinned:
 $('#nq').addEventListener('input',e=>{NQ=e.target.value;renderNotes()});
 // a card's pin pins or unpins it there and then; the rest of the card opens the note
 for(const g of ['#nPinG','#nOthG'])$(g).onclick=e=>{const c=e.target.closest('.ncard');if(!c)return;const id=c.dataset.id;
+  if(SEL){pick(id);return}
   if(!e.target.closest('.npin'))return openNote(id);
   const n=byId(id);if(!n)return;const m=edit(n,{pinned:!n.pinned},Date.now(),me());commit(m);
   const p=document.querySelector(`.ncard[data-id="${CSS.escape(id)}"] .npin`);if(p)p.focus();
   say($('#nLive'),tr(m.pinned?'{a} pinned':'{a} unpinned',{a:noteName(m)}))};
+
+// ----- choosing several notes, to delete them at once -----
+let SHOWN=[];
+function selBar(L){SHOWN=L.map(n=>n.id);const bar=$('#nSel');bar.hidden=!SEL;if(!SEL)return;
+  for(const id of [...SEL])if(!SHOWN.includes(id)&&!byId(id))SEL.delete(id);   // gone meanwhile (deleted on the other phone)
+  const k=SEL.size,all=SHOWN.length&&SHOWN.every(id=>SEL.has(id));
+  $('#nSelN').textContent=k?tr.n(k,'{n} note chosen','{n} notes chosen'):tr('Tap the notes to delete');
+  $('#nSelAll').textContent=tr(all?'Choose none':'Select all');$('#nSelDel').disabled=!k}
+function selecting(on){SEL=on?new Set():null;renderNotes();
+  if(on){const f=document.querySelector('#notes .nopen');(f||$('#nSelX')).focus()}else $('#nSelect').focus()}
+function pick(id){SEL.has(id)?SEL.delete(id):SEL.add(id);renderNotes();
+  const c=document.querySelector(`.ncard[data-id="${CSS.escape(id)}"] .nopen`);if(c)c.focus()}
+$('#nSelect').onclick=()=>selecting(true);
+$('#nSelX').onclick=()=>selecting(false);
+$('#nSelAll').onclick=()=>{const all=SHOWN.every(id=>SEL.has(id));SEL=new Set(all?[]:SHOWN);renderNotes()};
+$('#nSelDel').onclick=()=>{const ids=[...SEL];if(!ids.length)return;
+  for(const n of setDeleted(NOTES.list,ids,true,Date.now(),me()))commit(n);
+  selecting(false);
+  toast(tr.n(ids.length,'Deleted {n} note','Deleted {n} notes'),()=>{for(const n of setDeleted(NOTES.list,ids,false,Date.now(),me()))commit(n)})};
+// Escape, or leaving the page, stops choosing
+addEventListener('keydown',e=>{if(e.key==='Escape'&&SEL&&!document.querySelector('dialog[open]')){e.preventDefault();selecting(false)}});
+addEventListener('hashchange',()=>{if(SEL&&location.hash!=='#notes'){SEL=null;renderNotes()}});
 $('#hNotes').onclick=e=>{const b=e.target.closest('[data-note]');if(b)openNote(b.dataset.note)};
 
 // ----- the shared list (sync.js) -----
