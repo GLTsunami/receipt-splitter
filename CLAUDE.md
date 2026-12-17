@@ -155,6 +155,8 @@ came first; shared notes and lists (a shopping list) next. More tools will follo
   looked" works for notes too (`notesNews`, `receipt-splitter-seen-notes`). Backups include the notes.
   On phones the Split receipt tab is labelled just "Split" so four tabs fit; with a fifth tool, move the
   tabs to a bottom bar with icons.
+  Every card shows its pin (`.npin`, outline or filled) next to the button that opens it (`.nopen`):
+  a tap pins or unpins it there.
   Order: items and notes are put in order by dragging (`js/ui/drag.js`, pointer events so it works with a
   finger: the browser's own drag and drop doesn't on Android). Items have a grip (touch starts at once;
   the text box never starts a drag); a card is held still for 0.35 s first, so a swipe still scrolls and a

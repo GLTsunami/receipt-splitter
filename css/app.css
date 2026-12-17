@@ -627,7 +627,15 @@ html.i18n-wait body{visibility:hidden}
 #nPin{margin-bottom:14px}
 .ngrid{columns:2 170px;column-gap:12px}
 @media(min-width:720px){.ngrid{columns:4 200px}}
-.ncard{display:block;width:100%;break-inside:avoid;margin:0 0 12px;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:calc(var(--r,8px)*1.5);padding:12px 14px;cursor:pointer;position:relative;transition:border-color .2s,box-shadow .2s}
+.ncard{display:block;width:100%;break-inside:avoid;margin:0 0 12px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:calc(var(--r,8px)*1.5);position:relative;transition:border-color .2s,box-shadow .2s}
+.nopen{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:inherit;padding:12px 46px 12px 14px;cursor:pointer}
+.nopen:focus-visible{outline:3px solid var(--acc);outline-offset:-1px}
+/* the pin, always there: an outline when not pinned, filled when pinned */
+.npin{position:absolute;top:4px;right:4px;width:36px;height:36px;display:grid;place-items:center;border:0;background:none;color:var(--mute2);border-radius:50%;cursor:pointer;padding:0}
+.npin svg{width:19px;height:19px}
+.npin:hover,.npin:focus-visible{background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink)}
+.npin[aria-pressed=true]{color:var(--ink)}
+.npin[aria-pressed=true] svg{fill:currentColor}
 .ncard:hover{border-color:color-mix(in srgb,var(--acc) 50%,var(--line));box-shadow:0 6px 18px -10px rgba(0,0,0,.35)}
 .ncard b{display:block;font-size:15.5px;margin-bottom:6px;overflow-wrap:anywhere}
 .ncard small{display:block;color:var(--mute2);font-size:13px;margin-top:4px}

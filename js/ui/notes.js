@@ -31,7 +31,10 @@ function notePreview(n){
   const lines=n.body.split('\n').filter(s=>s.trim()).slice(0,8);
   return lines.length?`<p class="nprev">${lines.map(esc).join('<br>')}</p>`:`<small>${tr('Empty note')}</small>`;
 }
-const cardHTML=n=>`<button type="button" class="ncard${n.color?' nc-'+n.color:''}" data-id="${esc(n.id)}" aria-describedby="nMoveHint">${n.title?`<b>${esc(n.title)}</b>`:''}${notePreview(n)}${NNEWS.has(n.id)?`<span class="nnew">${newMark(NNEWS.get(n.id))}</span>`:''}</button>`;
+// A card: the note (a button that opens it) and, always in sight, its pin (pressed when pinned).
+// The pin's name is the same either way, with the note's title; aria-pressed says whether it is pinned.
+const noteName=n=>n.title||tr(n.list?'Untitled list':'Untitled note');
+const cardHTML=n=>`<div class="ncard${n.color?' nc-'+n.color:''}${n.pinned?' pinned':''}" data-id="${esc(n.id)}"><button type="button" class="nopen" aria-describedby="nMoveHint">${n.title?`<b>${esc(n.title)}</b>`:''}${notePreview(n)}${NNEWS.has(n.id)?`<span class="nnew">${newMark(NNEWS.get(n.id))}</span>`:''}</button><button type="button" class="npin" aria-pressed="${!!n.pinned}" aria-label="${esc(tr('Pin {a}',{a:noteName(n)}))}" title="${esc(tr(n.pinned?'Unpin':'Pin'))}">${PINSVG}</button></div>`;
 export function renderNotes(){
   if(dragging())return;          // drawn again when the drag ends
   const N=notesNews();NNEWS=N.kind;
@@ -50,7 +53,7 @@ function renderHomeNotes(all){
     return `<li><button type="button" class="lrow" data-note="${esc(n.id)}"><span class="lt"><b>${n.pinned?`<span class="vh">${tr('Pinned note')}: </span>`:''}${esc(n.title||(n.list?tr('Untitled list'):tr('Untitled note')))}</b><small>${NNEWS.has(n.id)?newMark(NNEWS.get(n.id)):''}${esc(sub)}</small></span>${n.pinned?`<span class="npinm" aria-hidden="true">${PINSVG}</span>`:''}</button></li>`}).join('')
     :`<li class="empty">${tr('A shopping list, or anything you both need to remember.')}</li>`;
 }
-const PINSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg>';
+const PINSVG='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg>';
 
 // ----- the note window -----
 const ntDlg=$('#nt');let cur=null,isNew=false;
@@ -154,15 +157,20 @@ for(const g of ['#nPinG','#nOthG'])$(g).addEventListener('keydown',e=>{
   const pin=g==='#nPinG',grp=sortNotes(NOTES.list.slice()).filter(n=>!!n.pinned===pin),k=grp.findIndex(n=>n.id===c.dataset.id),to=k+(/Up|Left/.test(e.key)?-1:1);
   if(to<0||to>=grp.length)return;const rest=grp.filter(n=>n.id!==c.dataset.id);
   moveCard(c.dataset.id,rest[to-1]?rest[to-1].id:null,rest[to]?rest[to].id:null,pin);
-  const nc=document.querySelector(`.ncard[data-id="${CSS.escape(c.dataset.id)}"]`);if(nc)nc.focus();
-  say($('#nLive'),tr('{a}: place {p} of {n}',{a:grp[k].title||tr(grp[k].list?'Untitled list':'Untitled note'),p:to+1,n:grp.length}))});
+  const nc=document.querySelector(`.ncard[data-id="${CSS.escape(c.dataset.id)}"] .nopen`);if(nc)nc.focus();
+  say($('#nLive'),tr('{a}: place {p} of {n}',{a:noteName(grp[k]),p:to+1,n:grp.length}))});
 
 // ----- page and Home -----
 $('#nNewText').onclick=()=>startNote({});
 $('#nNewList').onclick=$('#hNewList').onclick=()=>startNote({list:true});
 $('#nStart').onclick=()=>{startNote({list:true,title:tr('Shopping list'),pinned:true});$('#ntAdd').focus()};
 $('#nq').addEventListener('input',e=>{NQ=e.target.value;renderNotes()});
-for(const g of ['#nPinG','#nOthG'])$(g).onclick=e=>{const b=e.target.closest('[data-id]');if(b)openNote(b.dataset.id)};
+// a card's pin pins or unpins it there and then; the rest of the card opens the note
+for(const g of ['#nPinG','#nOthG'])$(g).onclick=e=>{const c=e.target.closest('.ncard');if(!c)return;const id=c.dataset.id;
+  if(!e.target.closest('.npin'))return openNote(id);
+  const n=byId(id);if(!n)return;const m=edit(n,{pinned:!n.pinned},Date.now(),me());commit(m);
+  const p=document.querySelector(`.ncard[data-id="${CSS.escape(id)}"] .npin`);if(p)p.focus();
+  say($('#nLive'),tr(m.pinned?'{a} pinned':'{a} unpinned',{a:noteName(m)}))};
 $('#hNotes').onclick=e=>{const b=e.target.closest('[data-note]');if(b)openNote(b.dataset.note)};
 
 // ----- the shared list (sync.js) -----
