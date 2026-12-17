@@ -2,6 +2,7 @@
 // and tidying old ones.
 import {cleanRc, picOf, rcOfEntry} from '../engines/ledger.js';
 import {DAY, PIC_KEEP, PICS} from '../engines/pics.js';
+import {tr} from '../lang.js';
 import {LG, S, synced} from '../state.js';
 import {toast} from './feedback.js';
 import {$, withTimeout} from '../util.js';
@@ -21,17 +22,17 @@ export async function upPic(id){
   let r=null;try{r=await PICS.get(id)}catch(e){}
   if(!r||!r.blob||r.up)return !!(r&&r.up);
   try{await withTimeout(RSSync.putPic(id,r.blob),30000);r.up=true;await PICS.put(r);return true}
-  catch(e){if(e&&e.code==='permission-denied'&&!picWarned){picWarned=true;toast('Receipt pictures can\'t go to the shared list yet: the Firestore rules need publishing again (see firestore.rules).',false)}throw e}
+  catch(e){if(e&&e.code==='permission-denied'&&!picWarned){picWarned=true;toast(tr('Receipt pictures can\'t go to the shared list yet: the Firestore rules need publishing again (see firestore.rules).'),false)}throw e}
 }
 let zoomURL=null;
 export function zoomOpen(src){const z=$('#zoom');$('#zimg').src=src;z.scrollTop=0;if(!z.open)z.showModal()}
 function zoomBlob(b){if(zoomURL)URL.revokeObjectURL(zoomURL);zoomURL=URL.createObjectURL(b);zoomOpen(zoomURL)}
 export async function showPic(id,btn,say=m=>toast(m,false)){
-  const t=btn&&btn.innerHTML;if(btn){btn.disabled=true;btn.textContent='Getting the receipt…'}
+  const t=btn&&btn.innerHTML;if(btn){btn.disabled=true;btn.textContent=tr('Getting the receipt…')}
   let b=null;try{b=await loadPic(id)}catch(e){}
   if(btn){btn.disabled=false;btn.innerHTML=t}
   if(b){zoomBlob(b);return true}
-  say(!navigator.onLine?'This receipt\'s picture isn\'t on this phone yet. Try again when you\'re online.':!synced()?'This receipt\'s picture isn\'t on this device.':'This receipt\'s picture hasn\'t reached the shared list yet. It goes up from the phone that read it the next time that phone is online.');
+  say(tr(!navigator.onLine?'This receipt\'s picture isn\'t on this phone yet. Try again when you\'re online.':!synced()?'This receipt\'s picture isn\'t on this device.':'This receipt\'s picture hasn\'t reached the shared list yet. It goes up from the phone that read it the next time that phone is online.'));
   return false;
 }
 // the picture beside the receipt on the Split page

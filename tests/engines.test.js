@@ -106,7 +106,7 @@ test('spreadsheet: live entries oldest first, formulas made harmless', ()=>{
   const csv=csvOf([exp('2',{date:'2026-10-02',desc:'=SUM(A1)'}),exp('1',{date:'2026-10-01',desc:'Pão'}),exp('3',{deleted:true})],nm);
   const rows=csv.replace('\ufeff','').split('\r\n');
   assert.equal(rows.length,3);
-  assert.match(rows[0],/"Ana share","Rui share"$/);
+  assert.match(rows[0],/"Ana's share","Rui's share"$/);
   assert.match(rows[1],/^"2026-10-01","Expense","Pão"/);
   assert.match(rows[2],/"'=SUM\(A1\)"/);
   assert.equal(JSON.parse(backupOf([exp('1')],{a:'Ana',b:'Rui'})).entries.length,1);

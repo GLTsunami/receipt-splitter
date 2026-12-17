@@ -34,7 +34,7 @@ export function route(){
   // if the slide can't run (the app went to the background mid-way), still change the page
   if(document.startViewTransition){let done=false;const go=()=>{if(!done){done=true;swap()}};
     setTimeout(go,400);   // no frames being drawn: don't wait for them
-    try{const t=document.startViewTransition(go);t.updateCallbackDone.catch(go);t.finished.catch(()=>{}).finally(()=>{go();if(mine===slideN)root.classList.remove('back')})}catch(e){go()}}
+    try{const vt=document.startViewTransition(go);vt.updateCallbackDone.catch(go);vt.finished.catch(()=>{}).finally(()=>{go();if(mine===slideN)root.classList.remove('back')})}catch(e){go()}}
   else{swap();const el=$('#'+v);el.classList.remove('in-l','in-r');void el.offsetWidth;el.classList.add(back?'in-l':'in-r');root.classList.remove('back')}
 }
 function movePill(instant){

@@ -42,5 +42,11 @@ T.apply=s=>{
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=T.palette(s).bg;
 };
 T.state=T.load();T.apply(T.state);
+// Language (as pickLang in js/engines/i18n.js): in Portuguese the page stays hidden until
+// js/ui/translate.js has put its text in Portuguese, so the English markup never flashes. Shown
+// anyway after 3 s, in case something went wrong.
+try{const s=localStorage.getItem('receipt-splitter-lang'),have=['en','pt'];
+  const l=have.includes(s)?s:(navigator.languages||[navigator.language]).map(x=>String(x).slice(0,2).toLowerCase()).find(k=>have.includes(k));
+  if(l==='pt'){const h=document.documentElement;h.lang='pt-PT';h.classList.add('i18n-wait');setTimeout(()=>h.classList.remove('i18n-wait'),3000)}}catch(e){}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>T.apply(T.state));
 })();

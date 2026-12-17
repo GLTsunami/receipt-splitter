@@ -11,6 +11,8 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 import { firebaseConfig } from './firebase-config.js';
 
 const A = window.RSApp;
+// messages are written in English and shown in the app's language
+const T = (s, v) => (A.tr ? A.tr(s, v) : s);
 // every status update also carries the account's photo and name, for the avatar
 const send = o => A.sync({ ...o, ...(user && o.state !== 'signedout' ? { photo: user.photoURL || '', display: user.displayName || '' } : {}) });
 const INVITE = 'receipt-splitter-invite', HOUSE = 'receipt-splitter-household:';
@@ -41,7 +43,7 @@ const fromB64 = (s, type) => { const bin = atob(s), u = new Uint8Array(bin.lengt
 
 function errText(e) {
   const c = (e && e.code) || '';
-  return ({
+  const m = ({
     'auth/invalid-credential': 'Wrong email or password.', 'auth/wrong-password': 'Wrong email or password.', 'auth/user-not-found': 'No account with that email. Use "Create account".',
     'auth/invalid-email': 'That email address doesn\'t look right.', 'auth/email-already-in-use': 'That email already has an account: use "Sign in".',
     'auth/weak-password': 'Use a password of at least 6 characters.', 'auth/missing-password': 'Enter a password.',
@@ -56,7 +58,8 @@ function errText(e) {
     'auth/operation-not-allowed': 'This way of signing in isn\'t turned on yet (Firebase → Authentication → Sign-in method).',
     'permission-denied':'The shared list refused access. Check that the Firestore rules are published.',
     'unavailable': 'Can\'t reach the server right now. Changes are kept on this phone and will sync later.'
-  })[c] || String((e && e.message) || 'Something went wrong.').replace(/^Firebase: /, '');
+  })[c];
+  return m ? T(m) : e && e.message ? String(e.message).replace(/^Firebase: /, '') : T('Something went wrong.');
 }
 
 function status(extra) {
@@ -77,7 +80,7 @@ async function findHousehold() {
   }
   const code = store.get(INVITE);
   if (code && !h) return join(code);
-  if (code) { store.del(INVITE); if (code !== h) A.toast('You already share a list, so the invite link was ignored.'); }
+  if (code) { store.del(INVITE); if (code !== h) A.toast(T('You already share a list, so the invite link was ignored.')); }
   if (!h) return send({ state: 'nohousehold', who: who() });
   use(h);
 }
@@ -115,7 +118,7 @@ function pushLocal(remote) {
 }
 
 async function create(names) {
-  if (!online()) return send({ state: 'nohousehold', who: who(), error: 'You need internet to start a shared list.' });
+  if (!online()) return send({ state: 'nohousehold', who: who(), error: T('You need internet to start a shared list.') });
   send({ state: 'loading', who: who() });
   try {
     const ref = doc(collection(db, 'households'));
@@ -127,8 +130,8 @@ async function create(names) {
 
 async function join(code) {
   code = String(code || '').trim().replace(/^.*#join-/, '').replace(/\?.*$/, '');
-  if (!/^[A-Za-z0-9]{10,40}$/.test(code)) return send({ state: 'nohousehold', who: who(), error: 'That isn\'t an invite code.' });
-  if (!online()) return send({ state: 'nohousehold', who: who(), error: 'You need internet to join a shared list.' });
+  if (!/^[A-Za-z0-9]{10,40}$/.test(code)) return send({ state: 'nohousehold', who: who(), error: T('That isn\'t an invite code.') });
+  if (!online()) return send({ state: 'nohousehold', who: who(), error: T('You need internet to join a shared list.') });
   send({ state: 'loading', who: who() });
   try {
     await updateDoc(doc(db, 'households', code), { members: arrayUnion(user.uid) });
@@ -138,11 +141,11 @@ async function join(code) {
     A.attach(code);
     A.joining(h.exists() ? h.data().names : null);
     use(code);
-    A.toast('Joined the shared list');
+    A.toast(T('Joined the shared list'));
   } catch (e) {
     store.del(INVITE);
     send({ state: 'nohousehold', who: who(), error: e && (e.code === 'permission-denied' || e.code === 'not-found')
-      ? 'That invite doesn\'t work: the code is wrong, or that list already has two people.' : errText(e) });
+      ? T('That invite doesn\'t work: the code is wrong, or that list already has two people.') : errText(e) });
   }
 }
 
@@ -156,7 +159,7 @@ window.RSSync = {
   google: () => signInWith(() => signInWithPopup(auth, new GoogleAuthProvider())),
   emailIn: (em, pw) => signInWith(() => signInWithEmailAndPassword(auth, em, pw)),
   emailUp: (em, pw) => signInWith(() => createUserWithEmailAndPassword(auth, em, pw)),
-  reset: async em => { try { await sendPasswordResetEmail(auth, em); send({ state: 'signedout', note: `A reset link was sent to ${em}.` }); }
+  reset: async em => { try { await sendPasswordResetEmail(auth, em); send({ state: 'signedout', note: T('A reset link was sent to {em}.', { em }) }); }
     catch (e) { send({ state: 'signedout', error: errText(e) }); } },
   signOut: async () => { stop(); await signOut(auth); },
   create, join,

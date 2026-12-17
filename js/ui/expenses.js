@@ -1,5 +1,6 @@
 // The Expenses page: search, filters, months, and making the monthly copies.
 import {balance, CAT, catOf, CATS, dueCopies, METHOD, other, picOf} from '../engines/ledger.js';
+import {LOC, tr} from '../lang.js';
 import {efmt, fnum, LG, live, lsave, news, nm, push, SYNC, synced} from '../state.js';
 import {openEd} from './editor.js';
 import {toast} from './feedback.js';
@@ -16,7 +17,7 @@ export function runRepeats(){
   LG.entries.push(...made);
   if(!made.length)return;
   lsave();for(const c of made)push(c);renderLedger();
-  toast(made.length===1?`Added this month's ${made[0].desc}`:`Added ${made.length} monthly expenses`,()=>{location.hash='expenses'},'View');
+  toast(made.length===1?tr('Added this month\'s {d}',{d:made[0].desc}):tr('Added {n} monthly expenses',{n:made.length}),()=>{location.hash='expenses'},tr('View'));
 }
 
 // ----- search and filters on the expenses list -----
@@ -28,8 +29,8 @@ let NEWS=new Map();
 const money=n=>{const s=(+n||0).toFixed(2);return s+' '+s.replace('.',',')};
 function hay(e){
   if(e._h&&e._hk===e.updated+nm('a')+nm('b'))return e._h;
-  const parts=e.type==='payment'?[`${nm(e.from)} paid ${nm(other(e.from))}`,'payment settle up',money(e.amount)]
-    :[e.desc,`${nm(e.paidBy)} paid`,METHOD[e.method]||'',CAT[catOf(e)].n,e.rep||e.src?'monthly':'',money(e.amount),money(e.owe.a),money(e.owe.b),...(e.items||[]).map(i=>i.label)];
+  const parts=e.type==='payment'?[tr('{a} paid {b}',{a:nm(e.from),b:nm(other(e.from))}),tr('payment settle up'),money(e.amount)]
+    :[e.desc,tr('{a} paid',{a:nm(e.paidBy)}),METHOD[e.method]?tr(METHOD[e.method]):'',tr(CAT[catOf(e)].n),e.rep||e.src?tr('monthly'):'',money(e.amount),money(e.owe.a),money(e.owe.b),...(e.items||[]).map(i=>i.label)];
   Object.defineProperty(e,'_h',{value:norm(parts.join(' \u0001 ')),writable:true,configurable:true});
   Object.defineProperty(e,'_hk',{value:e.updated+nm('a')+nm('b'),writable:true,configurable:true});
   return e._h;
@@ -53,8 +54,8 @@ function hl(text){const t=String(text);if(!QT.length)return esc(t);
   for(const k of QT){let p=n.indexOf(k);while(p>-1){for(let j=p;j<p+k.length;j++)on[map[j]]=true;p=n.indexOf(k,p+1)}}
   let out='',m=false;for(let i=0;i<t.length;i++){if(on[i]!==m){out+=on[i]?'<mark>':'</mark>';m=on[i]}out+=esc(t[i])}return out+(m?'</mark>':'')}
 function renderChips(){
-  const y=new Date().getFullYear(),G=[['per',[['month','This month'],['last','Last month'],['3m','Last 3 months'],['year',String(y)]]],
-    ['who',[['a',`Paid by ${nm('a')}`],['b',`Paid by ${nm('b')}`]]],['type',[['expense','Expenses'],['payment','Payments'],['receipt','From receipts']]],['cat',CATS.map(([k,n])=>[k,n])]];
+  const y=new Date().getFullYear(),G=[['per',[['month',tr('This month')],['last',tr('Last month')],['3m',tr('Last 3 months')],['year',String(y)]]],
+    ['who',[['a',tr('Paid by {a}',{a:nm('a')})],['b',tr('Paid by {a}',{a:nm('b')})]]],['type',[['expense',tr('Expenses')],['payment',tr('Payments')],['receipt',tr('From receipts')]]],['cat',CATS.map(([k,n])=>[k,tr(n)])]];
   const box=$('#fchips'),x=box.scrollLeft;
   box.innerHTML=G.map(([g,vs])=>vs.map(([v,l])=>`<button type="button" class="fchip${g==='who'?' '+v:''}" data-g="${g}" data-v="${v}" aria-pressed="${F[g]===v}"${g==='cat'?` style="--cc:${CAT[v].c}"`:''}>${g==='cat'?'<i class="cdot" aria-hidden="true"></i>':''}${esc(l)}</button>`).join('')).join('<i aria-hidden="true"></i>');
   box.scrollLeft=x;
@@ -76,67 +77,69 @@ const topH=()=>document.documentElement.style.setProperty('--toph',$('.top').off
 addEventListener('resize',topH);topH();
 
 // "New" or "Changed" in front of an entry the other person added or changed since this phone last looked
-export const newMark=k=>k?`<span class="newm">${k==='added'?'New':'Changed'}</span> `:'';
+export const newMark=k=>k?`<span class="newm">${k==='added'?tr('New'):tr('Changed')}</span> `:'';
+// the button that shows a saved receipt's items under its expense
+const rtogText=(open,n,pic)=>(open?tr.n(n,'Hide the {n} item','Hide the {n} items'):tr.n(n,'Show the {n} item','Show the {n} items'))+(pic?tr(' and receipt'):'');
 function entHTML(e){
-  const d=new Date(e.date+'T12:00'),day=String(d.getDate()).padStart(2,'0'),mon=d.toLocaleDateString(undefined,{month:'short'});
+  const d=new Date(e.date+'T12:00'),day=String(d.getDate()).padStart(2,'0'),mon=d.toLocaleDateString(LOC,{month:'short'});
   let t,sub,eff;
-  if(e.type==='payment'){t=`${nm(e.from)} paid ${nm(other(e.from))}`;sub='Settle up';eff=`<span class="ef ${e.from}"><small>paid</small><b>${esc(efmt(e.amount))}</b></span>`}
-  else{const o=other(e.paidBy),v=e.owe[o];t=e.desc;sub=`${CAT[catOf(e)].n}${e.rep||e.src?' · monthly':''} · ${nm(e.paidBy)} paid ${efmt(e.amount)} · ${METHOD[e.method]||''}`;
-    eff=v>0?`<span class="ef ${e.paidBy}"><small>${esc(nm(o))} owes</small><b>${esc(efmt(v))}</b></span>`:'<span class="ef"><small>not shared</small></span>'}
+  if(e.type==='payment'){t=tr('{a} paid {b}',{a:nm(e.from),b:nm(other(e.from))});sub=tr('Settle up');eff=`<span class="ef ${e.from}"><small>${tr('paid')}</small><b>${esc(efmt(e.amount))}</b></span>`}
+  else{const o=other(e.paidBy),v=e.owe[o];t=e.desc;sub=`${tr(CAT[catOf(e)].n)}${e.rep||e.src?' · '+tr('monthly'):''} · ${tr('{a} paid {n}',{a:nm(e.paidBy),n:efmt(e.amount)})} · ${METHOD[e.method]?tr(METHOD[e.method]):''}`;
+    eff=v>0?`<span class="ef ${e.paidBy}"><small>${esc(tr('{a} owes',{a:nm(o)}))}</small><b>${esc(efmt(v))}</b></span>`:`<span class="ef"><small>${tr('not shared')}</small></span>`}
   const items=e.type==='expense'&&e.items&&e.items.length,open=items&&openRc.has(e.id),lone=!items&&e.type==='expense'&&e.pic;
   // found by a receipt item rather than its name: say which
   let subH=esc(sub);const k=NEWS.get(e.id);
   if(QT.length&&items){const nt=norm(t+' '+sub);if(!QT.every(k=>nt.includes(k))){const hit=e.items.filter(i=>QT.some(k=>norm(i.label).includes(k))).map(i=>i.label);
-    if(hit.length)subH=`${hit.length===1?'Item':'Items'}: ${hit.slice(0,2).map(hl).join(', ')}${hit.length>2?` and ${hit.length-2} more`:''}`}}
+    if(hit.length)subH=`${hit.length===1?tr('Item'):tr('Items')}: ${hit.slice(0,2).map(hl).join(', ')}${hit.length>2?esc(tr(' and {n} more',{n:hit.length-2})):''}`}}
   return `<li><button type="button" class="ent${e.type==='payment'?' pay':''}" data-id="${esc(e.id)}"><span class="dt"><b>${day}</b>${esc(mon)}</span><span class="ds"><b>${e.type==='payment'?'':`<i class="cdot" style="--cc:${CAT[catOf(e)].c}" aria-hidden="true"></i>`}${hl(t)}</b><small>${newMark(k)}${subH}</small></span>${eff}</button>${items?`
-    <button type="button" class="rtog" data-t="${esc(e.id)}" aria-expanded="${!!open}" aria-controls="rc-${esc(e.id)}"><span class="chev" aria-hidden="true">›</span>${open?'Hide':'Show'} the ${items} item${items===1?'':'s'}${picOf(e)?' and receipt':''}</button>
+    <button type="button" class="rtog" data-t="${esc(e.id)}" aria-expanded="${!!open}" aria-controls="rc-${esc(e.id)}"><span class="chev" aria-hidden="true">›</span>${esc(rtogText(open,items,!!picOf(e)))}</button>
     <div class="rcp${open?' open':''}" id="rc-${esc(e.id)}"><div>${open?rcpHTML(e):''}</div></div>`:''}${lone?`
-    <button type="button" class="rtog rpic2" data-pic="${esc(e.pic)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>See the receipt</button>`:''}</li>`;
+    <button type="button" class="rtog rpic2" data-pic="${esc(e.pic)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>${tr('See the receipt')}</button>`:''}</li>`;
 }
 // the receipt behind an expense: who had which item, and how that adds up to each share
 const openRc=new Set();
 function rcpHTML(e){
   const pct=e.pct!=null?e.pct:50,g={a:[],s:[],b:[]};for(const i of e.items)(g[i.who]||g.s).push(i);
   const sum=l=>l.reduce((s,i)=>s+(+i.price||0),0);
-  const head={a:nm('a'),b:nm('b'),s:`Shared · ${nm('a')} ${pct}% / ${nm('b')} ${100-pct}%`};
+  const head={a:nm('a'),b:nm('b'),s:tr('Shared · {a} {p}% / {b} {q}%',{a:nm('a'),b:nm('b'),p:pct,q:100-pct})};
   const grp=w=>g[w].length?`<div class="rg ${w}"><div class="rgh"><b>${esc(head[w])}</b><span>${esc(efmt(sum(g[w])))}</span></div><ul>${g[w].map(i=>`<li><span>${esc(i.label)}</span><span>${esc(efmt(i.price))}</span></li>`).join('')}</ul></div>`:'';
   const items=sum(e.items),diff=Math.abs(items-e.amount)>.005;
-  const pic=e.rc&&e.rc.pic?`<button type="button" class="rpic" data-pic="${esc(e.rc.pic)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>See the original receipt</button>`:'';
+  const pic=e.rc&&e.rc.pic?`<button type="button" class="rpic" data-pic="${esc(e.rc.pic)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>${tr('See the original receipt')}</button>`:'';
   return `${pic}${grp('a')}${grp('s')}${grp('b')}
-    <div class="rgt">${diff?`<p>Items come to ${esc(efmt(items))}; the ${esc(efmt(e.amount))} paid is split in the same proportions.</p>`:''}
-    <div><span>Paid by ${esc(nm(e.paidBy))}</span><b>${esc(efmt(e.amount))}</b></div>
-    <div class="a"><span>${esc(nm('a'))}'s share</span><b>${esc(efmt(e.owe.a))}</b></div><div class="b"><span>${esc(nm('b'))}'s share</span><b>${esc(efmt(e.owe.b))}</b></div></div>
-    <button type="button" class="link ropen" data-open="${esc(e.id)}">Open on the Split receipt page</button>`;
+    <div class="rgt">${diff?`<p>${esc(tr('Items come to {a}; the {b} paid is split in the same proportions.',{a:efmt(items),b:efmt(e.amount)}))}</p>`:''}
+    <div><span>${esc(tr('Paid by {a}',{a:nm(e.paidBy)}))}</span><b>${esc(efmt(e.amount))}</b></div>
+    <div class="a"><span>${esc(tr('{a}\'s share',{a:nm('a')}))}</span><b>${esc(efmt(e.owe.a))}</b></div><div class="b"><span>${esc(tr('{a}\'s share',{a:nm('b')}))}</span><b>${esc(efmt(e.owe.b))}</b></div></div>
+    <button type="button" class="link ropen" data-open="${esc(e.id)}">${tr('Open on the Split receipt page')}</button>`;
 }
-export function balText(){const b=balance(live()),abs=Math.abs(b),cred=b>0?'a':'b';return abs<.005?{settled:true,abs:0,line:'All settled up'}:{abs,cred,line:`${nm(other(cred))} owes ${nm(cred)}`}}
+export function balText(){const b=balance(live()),abs=Math.abs(b),cred=b>0?'a':'b';return abs<.005?{settled:true,abs:0,line:tr('All settled up')}:{abs,cred,line:tr('{a} owes {b}',{a:nm(other(cred)),b:nm(cred)})}}
 export function renderLedger(){
   const B=balText(),L=live(),N=news();NEWS=N.kind;
-  const nn=$('#navNew');nn.hidden=!NEWS.size;nn.title=NEWS.size?`${NEWS.size} new from ${nm(other(SYNC.me))}`:'';
+  const nn=$('#navNew');nn.hidden=!NEWS.size;nn.title=NEWS.size?tr('{n} new from {a}',{n:NEWS.size,a:nm(other(SYNC.me))}):'';
   $('#balL').textContent=B.line;
   $('#balV').textContent=efmt(B.abs);$('#balV').className='val '+(B.cred||'');
   const ex=L.filter(e=>e.type==='expense');
-  $('#balS').textContent=L.length?`${ex.length} expense${ex.length===1?'':'s'} and ${L.length-ex.length} payment${L.length-ex.length===1?'':'s'} ${synced()?'in your shared list':'on this device'}`:'No expenses yet. Save a receipt, or add one by hand.';
+  $('#balS').textContent=L.length?`${tr.n(ex.length,'{n} expense','{n} expenses')} ${tr('and')} ${tr.n(L.length-ex.length,'{n} payment','{n} payments')} ${synced()?tr('in your shared list'):tr('on this device')}`:tr('No expenses yet. Save a receipt, or add one by hand.');
   $('#settle').disabled=!!B.settled;
   $('#navBal').textContent=B.settled?'':efmt(B.abs);
   // this month at a glance
   const mk=today().slice(0,7),mx=ex.filter(e=>e.date.slice(0,7)===mk),mt=mx.reduce((s,e)=>s+e.amount,0),mpa=mx.filter(e=>e.paidBy==='a').reduce((s,e)=>s+e.amount,0);
-  const mon=new Date().toLocaleDateString(undefined,{month:'short'}).replace(/\.$/,'');
-  $('#stML').textContent='Spent in '+mon;$('#stPL').textContent='Paid in '+mon;
-  $('#stM').textContent=efmt(mt);$('#stMs').textContent=`${mx.length} expense${mx.length===1?'':'s'}`;
+  const mon=new Date().toLocaleDateString(LOC,{month:'short'}).replace(/\.$/,'');
+  $('#stML').textContent=tr('Spent in {m}',{m:mon});$('#stPL').textContent=tr('Paid in {m}',{m:mon});
+  $('#stM').textContent=efmt(mt);$('#stMs').textContent=tr.n(mx.length,'{n} expense','{n} expenses');
   $('#stP').innerHTML=['a','b'].map(w=>`<div class="pp"><span class="${w}">${esc(nm(w))}</span><span>${esc(efmt(w==='a'?mpa:mt-mpa))}</span></div>`).join('');
   const groups=new Map(),FL=L.filter(fpass);
   $('#find').hidden=!L.length;renderChips();
   // what the search and filters found, and what it adds up to
   if(filtering()&&L.length){const fx=FL.filter(e=>e.type==='expense'),sp=fx.reduce((s,e)=>s+e.amount,0),pa=fx.filter(e=>e.paidBy==='a').reduce((s,e)=>s+e.amount,0),np=FL.length-fx.length;
-    $('#fres').innerHTML=`<span><b>${FL.length}</b> ${FL.length===1?'result':'results'}</span>${fx.length?`<span>Spent <b>${esc(efmt(sp))}</b></span><span><span class="a">${esc(nm('a'))}</span> paid ${esc(efmt(pa))} · <span class="b">${esc(nm('b'))}</span> paid ${esc(efmt(sp-pa))}</span>`:''}${np&&fx.length?`<span>${np} payment${np===1?'':'s'}</span>`:''}<button type="button" class="link" id="fclr">Clear all</button>`}
+    $('#fres').innerHTML=`<span><b>${FL.length}</b> ${FL.length===1?tr('result'):tr('results')}</span>${fx.length?`<span>${tr('Spent')} <b>${esc(efmt(sp))}</b></span><span><span class="a">${esc(nm('a'))}</span> ${tr('paid')} ${esc(efmt(pa))} · <span class="b">${esc(nm('b'))}</span> ${tr('paid')} ${esc(efmt(sp-pa))}</span>`:''}${np&&fx.length?`<span>${esc(tr.n(np,'{n} payment','{n} payments'))}</span>`:''}<button type="button" class="link" id="fclr">${tr('Clear all')}</button>`}
   else $('#fres').innerHTML='';
   for(const e of FL.sort((x,y)=>y.date.localeCompare(x.date)||(y.created||0)-(x.created||0))){const k=e.date.slice(0,7);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(e)}
   $('#months').innerHTML=[...groups].map(([k,es])=>{
     const xs=es.filter(e=>e.type==='expense'),tot=xs.reduce((s,e)=>s+e.amount,0),pa=xs.filter(e=>e.paidBy==='a').reduce((s,e)=>s+e.amount,0);
-    const name=new Date(k+'-01T12:00').toLocaleDateString(undefined,{month:'long',year:'numeric'});
+    const name=new Date(k+'-01T12:00').toLocaleDateString(LOC,{month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase());
     const open=monOpen(k);
-    return `<section class="card mon${open?'':' fold'}" data-m="${k}"><div class="mh"><h2><button type="button" class="mtog" aria-expanded="${open}" aria-controls="m-${k}"><span class="chev" aria-hidden="true">›</span>${esc(name)}</button></h2><small>Spent ${esc(efmt(tot))} · ${esc(nm('a'))} paid ${esc(efmt(pa))} · ${esc(nm('b'))} paid ${esc(efmt(tot-pa))} · ${es.length} ${es.length===1?'entry':'entries'}</small></div><div class="mbody" id="m-${k}"${open?'':' inert'}><div><ul class="ents">${es.map(entHTML).join('')}</ul></div></div></section>`;
-  }).join('')||(L.length?`<section class="card nores"><b>Nothing matches</b><p class="note">${QT.length?`No expense mentions “${esc(F.q.trim())}”${F.per||F.who||F.type||F.cat?' with these filters':''}.`:'No expenses with these filters.'}</p><button type="button" class="ghost" data-clr>Clear search and filters</button></section>`:'')||'<section class="card"><p class="empty">Nothing here yet. Add your first shared expense, or save one from a receipt.</p><p class="note">Coming from Splitwise? <button type="button" class="link swhint">Import your history</button></p></section>';
+    return `<section class="card mon${open?'':' fold'}" data-m="${k}"><div class="mh"><h2><button type="button" class="mtog" aria-expanded="${open}" aria-controls="m-${k}"><span class="chev" aria-hidden="true">›</span>${esc(name)}</button></h2><small>${esc(tr('Spent {n}',{n:efmt(tot)}))} · ${esc(tr('{a} paid {n}',{a:nm('a'),n:efmt(pa)}))} · ${esc(tr('{a} paid {n}',{a:nm('b'),n:efmt(tot-pa)}))} · ${esc(tr.n(es.length,'{n} entry','{n} entries'))}</small></div><div class="mbody" id="m-${k}"${open?'':' inert'}><div><ul class="ents">${es.map(entHTML).join('')}</ul></div></div></section>`;
+  }).join('')||(L.length?`<section class="card nores"><b>${tr('Nothing matches')}</b><p class="note">${QT.length?esc(F.per||F.who||F.type||F.cat?tr('No expense mentions “{q}” with these filters.',{q:F.q.trim()}):tr('No expense mentions “{q}”.',{q:F.q.trim()})):tr('No expenses with these filters.')}</p><button type="button" class="ghost" data-clr>${tr('Clear search and filters')}</button></section>`:'')||`<section class="card"><p class="empty">${tr('Nothing here yet. Add your first shared expense, or save one from a receipt.')}</p><p class="note">${tr('Coming from Splitwise?')} <button type="button" class="link swhint">${tr('Import your history')}</button></p></section>`;
   renderHome();renderRcs();
 }
 
@@ -166,7 +169,7 @@ $('#months').onclick=e=>{
   const t=e.target.closest('.rtog');
   if(t){const id=t.dataset.t,box=$('#rc-'+CSS.escape(id)),open=!openRc.has(id);
     if(open){openRc.add(id);box.firstElementChild.innerHTML=rcpHTML(LG.entries.find(x=>x.id===id))}else openRc.delete(id);
-    box.classList.toggle('open',open);t.setAttribute('aria-expanded',open);t.lastChild.textContent=t.lastChild.textContent.replace(/^(Show|Hide)/,open?'Hide':'Show');return}
+    box.classList.toggle('open',open);t.setAttribute('aria-expanded',open);const x=LG.entries.find(y=>y.id===id);t.lastChild.textContent=rtogText(open,x.items.length,!!picOf(x));return}
   const b=e.target.closest('.ent');if(b)openEntry(b.dataset.id)};
 export function openEntry(id){const x=LG.entries.find(y=>y.id===id&&!y.deleted);if(!x)return;
   if(x.type==='payment')openEd({mode:'payment',id:x.id,amount:x.amount,date:x.date,from:x.from});

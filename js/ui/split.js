@@ -4,6 +4,7 @@ import {applyMemory, picOf, rcOfEntry} from '../engines/ledger.js';
 import {PICS} from '../engines/pics.js';
 import {fixDigits, noReceipt, parseReceipt} from '../engines/receipt.js';
 import {calc} from '../engines/split.js';
+import {LOC, tr} from '../lang.js';
 import {efmt, fmt, fnum, LG, live, lsave, nm, push, S, save, stamp, synced} from '../state.js';
 import {renderAccount} from './account.js';
 import {openEd} from './editor.js';
@@ -19,24 +20,24 @@ const undo=()=>{if(!hist.length)return;S.receipt=JSON.parse(hist.pop());$('#undo
 
 function rowHTML(it){
   const net=it.price-(S.savings?it.discount:0);
-  const bits=[it.qty!==1?`${esc(it.qty)} ×`:'',it.discount?`<em>−${fnum(it.discount)} saving</em>`:'',
-    it.fixed!=null?`<strong class="w">Read as ${fnum(it.fixed)}, corrected to match the subtotal: check it</strong>`:'',
-    it.suspect?'<strong class="w">Possibly misread: check against the receipt</strong>':'',it.mem?'<span class="memo">as last time</span>':''].filter(Boolean).join(' · ');
+  const bits=[it.qty!==1?`${esc(it.qty)} ×`:'',it.discount?`<em>${esc(tr('−{n} saving',{n:fnum(it.discount)}))}</em>`:'',
+    it.fixed!=null?`<strong class="w">${esc(tr('Read as {n}, corrected to match the subtotal: check it',{n:fnum(it.fixed)}))}</strong>`:'',
+    it.suspect?`<strong class="w">${tr('Possibly misread: check against the receipt')}</strong>`:'',it.mem?`<span class="memo">${tr('as last time')}</span>`:''].filter(Boolean).join(' · ');
   return `<div class="it ${it.who}" data-id="${esc(it.id)}">
-  <div class="seg" role="group" aria-label="Whose item">${['a','s','b'].map(w=>`<button type="button" data-w="${w}" aria-pressed="${it.who===w}">${w==='s'?'Shared':esc(nm(w))}</button>`).join('')}</div>
-  <div class="nm"><input value="${esc(it.label||it.name)}" data-f="label" aria-label="Item name" placeholder="Item name">${bits?`<small>${bits}</small>`:''}</div>
-  <div class="pr"><input value="${fnum(it.price)}" data-f="price" inputmode="decimal" aria-label="Price">${it.discount&&S.savings?`<small>pays ${fnum(net)}</small>`:''}</div>
-  <button class="x" type="button" aria-label="Remove item" title="Remove">×</button></div>`;
+  <div class="seg" role="group" aria-label="${tr('Whose item')}">${['a','s','b'].map(w=>`<button type="button" data-w="${w}" aria-pressed="${it.who===w}">${w==='s'?tr('Shared'):esc(nm(w))}</button>`).join('')}</div>
+  <div class="nm"><input value="${esc(it.label||it.name)}" data-f="label" aria-label="${tr('Item name')}" placeholder="${tr('Item name')}">${bits?`<small>${bits}</small>`:''}</div>
+  <div class="pr"><input value="${fnum(it.price)}" data-f="price" inputmode="decimal" aria-label="${tr('Price')}">${it.discount&&S.savings?`<small>${esc(tr('pays {n}',{n:fnum(net)}))}</small>`:''}</div>
+  <button class="x" type="button" aria-label="${tr('Remove item')}" title="${tr('Remove')}">×</button></div>`;
 }
 
 function renderList(){
   const R=S.receipt;
   document.body.classList.toggle('norc',!!R.none);showThumb();$('#addPic').hidden=!!(R.none||R.sample||R.pic);
-  $('#list').innerHTML=R.items.length?R.items.map(rowHTML).join(''):'<p class="empty">No items found yet. Add them by hand, or try a sharper photo.</p>';
-  $('#store').innerHTML=esc(R.store||'Receipt')+(R.sample?'<span class="tag">Sample receipt</span>':'');
+  $('#list').innerHTML=R.items.length?R.items.map(rowHTML).join(''):`<p class="empty">${tr('No items found yet. Add them by hand, or try a sharper photo.')}</p>`;
+  $('#store').innerHTML=esc(R.store||tr('Receipt'))+(R.sample?`<span class="tag">${tr('Sample receipt')}</span>`:'');
   const sv=savedEntry(),day=sv?sv.date:R.date;
-  let d='';if(day){const t=new Date(day+'T12:00');d=isNaN(t)?day:t.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}
-  $('#sub').textContent=[d,`${R.items.length} items`,R.sample?'Sample to show how it works: add your own receipt above':''].filter(Boolean).join(' · ');
+  let d='';if(day){const t=new Date(day+'T12:00');d=isNaN(t)?day:t.toLocaleDateString(LOC,{day:'numeric',month:'short',year:'numeric'})}
+  $('#sub').textContent=[d,tr.n(R.items.length,'{n} item','{n} items'),R.sample?tr('Sample to show how it works: add your own receipt above'):''].filter(Boolean).join(' · ');
   $('#raw').hidden=!R.raw;$('#rawT').textContent=R.raw||'';
 }
 
@@ -44,36 +45,36 @@ export function renderTotals(){
   const c=calc(S.receipt,S),R=S.receipt;
   $('#la').textContent=nm('a');$('#lb').textContent=nm('b');
   $('#ta').textContent=fmt(c.a);$('#tb').textContent=fmt(c.b);
-  const sh=c.ns?` + half of ${c.ns} shared`:'';
-  $('#ca').textContent=`${c.na} item${c.na===1?'':'s'}${sh}`;$('#cb').textContent=`${c.nb} item${c.nb===1?'':'s'}${sh}`;
+  const sh=c.ns?tr(' + half of {n} shared',{n:c.ns}):'';
+  $('#ca').textContent=tr.n(c.na,'{n} item','{n} items')+sh;$('#cb').textContent=tr.n(c.nb,'{n} item','{n} items')+sh;
   const t=c.a+c.b||1;$('#ba').style.width=Math.max(0,c.a/t*100)+'%';$('#bb').style.width=Math.max(0,c.b/t*100)+'%';
   $('#tt').textContent=fmt(c.total);
   $('#pa').textContent=nm('a');$('#pb').textContent=nm('b');
   for(const b of document.querySelectorAll('#payer button'))b.setAttribute('aria-pressed',b.dataset.p===S.paidBy);
   const payer=S.paidBy,other=payer==='a'?'b':'a';
-  $('#owe').textContent=`${nm(other)} owes ${nm(payer)} ${fmt(c[other])}`;
+  $('#owe').textContent=tr('{a} owes {b} {n}',{a:nm(other),b:nm(payer),n:fmt(c[other])});
   $('#ma').textContent=`${nm('a')} ${fmt(c.a)}`;$('#mb').textContent=`${nm('b')} ${fmt(c.b)}`;
   $('#alla').textContent=nm('a');$('#allb').textContent=nm('b');
   const saved=savedEntry();
-  $('#rmRc').textContent=saved?'Delete receipt':'Remove receipt';
-  $('#saveExp').textContent=saved?'Update saved expense':'Add to expenses';$('#saveExp').disabled=$('#mSave').disabled=!(c.total>0);
-  $('#mSave').textContent=saved?'Update expense':'Add to expenses';
-  $('#saveN').textContent=saved?`Saved in expenses as "${saved.desc}". Changes here aren't copied over until you update it.`:`Records ${fmt(c.total)} paid by ${nm(payer)} in your shared expenses, split the way you choose.`;
+  $('#rmRc').textContent=saved?tr('Delete receipt'):tr('Remove receipt');
+  $('#saveExp').textContent=saved?tr('Update saved expense'):tr('Add to expenses');$('#saveExp').disabled=$('#mSave').disabled=!(c.total>0);
+  $('#mSave').textContent=saved?tr('Update expense'):tr('Add to expenses');
+  $('#saveN').textContent=saved?tr('Saved in expenses as "{d}". Changes here aren\'t copied over until you update it.',{d:saved.desc}):tr('Records {n} paid by {a} in your shared expenses, split the way you choose.',{n:fmt(c.total),a:nm(payer)});
   const ck=[];
-  if(R.subtotal!=null){const ok=Math.abs(c.gross-R.subtotal)<.01;ck.push([(ok?'Items match the receipt subtotal':`Items add up to ${fmt(c.gross)}, receipt says ${fmt(R.subtotal)}. Check for a missed or misread line`)+(R.subGuess?' (worked out from the total)':''),fmt(R.subtotal),!ok])}
-  else ck.push(['Items before savings',fmt(c.gross)]);
-  if(c.sav)ck.push([`Savings on items${S.savings?'':' (ignored)'}`,'−'+fmt(c.sav)]);
-  for(const a of R.adjustments)ck.push([a.label+(c.usePaid||a.on?'':' (not split)'),a.amount<0?'+'+fmt(-a.amount):'−'+fmt(a.amount)]);
-  if(R.total!=null)ck.push([R.adjustments.some(a=>a.kind==='fee')?'Total paid':'Paid at the till',fmt(R.total)]);
-  else ck.push(['No total found on the receipt: splitting the items',fmt(c.total),!!R.raw]);
-  ck.push([c.usePaid?'Total to split (what was paid)':'Total to split (cost after savings)',fmt(c.total)]);
+  if(R.subtotal!=null){const ok=Math.abs(c.gross-R.subtotal)<.01;ck.push([(ok?tr('Items match the receipt subtotal'):tr('Items add up to {a}, receipt says {b}. Check for a missed or misread line',{a:fmt(c.gross),b:fmt(R.subtotal)}))+(R.subGuess?tr(' (worked out from the total)'):''),fmt(R.subtotal),!ok])}
+  else ck.push([tr('Items before savings'),fmt(c.gross)]);
+  if(c.sav)ck.push([S.savings?tr('Savings on items'):tr('Savings on items (ignored)'),'−'+fmt(c.sav)]);
+  for(const a of R.adjustments)ck.push([a.label+(c.usePaid||a.on?'':tr(' (not split)')),a.amount<0?'+'+fmt(-a.amount):'−'+fmt(a.amount)]);
+  if(R.total!=null)ck.push([R.adjustments.some(a=>a.kind==='fee')?tr('Total paid'):tr('Paid at the till'),fmt(R.total)]);
+  else ck.push([tr('No total found on the receipt: splitting the items'),fmt(c.total),!!R.raw]);
+  ck.push([c.usePaid?tr('Total to split (what was paid)'):tr('Total to split (cost after savings)'),fmt(c.total)]);
   $('#chk').innerHTML=ck.map(([l,v,w])=>`<li${w?' class="warn"':''}><span>${esc(l)}</span><span>${esc(v)}</span></li>`).join('');
-  $('#basis').innerHTML=c.paid==null?'':[['paid',`What you paid at the till (${fmt(c.paid)})`,'Matches the receipt total. Each person pays in proportion to their items.'],['cost',`The real cost after savings (${fmt(c.cost)})`,'Savings that go back onto your loyalty card count as money back, so the split comes out lower than the till total.']].map(([v,l,s])=>`<label class="opt"><input type="radio" name="basis" value="${v}"${(c.usePaid?'paid':'cost')===v?' checked':''}><span>${esc(l)}<small>${s}</small></span></label>`).join('');
-  $('#adjs').innerHTML=c.usePaid?'':R.adjustments.map((a,i)=>`<label class="opt"><input type="checkbox" data-adj="${i}"${a.on?' checked':''}><span>${a.amount<0?`Add ${esc(a.label)} (${esc(fmt(-a.amount))}) to the total`:`Take ${esc(a.label)} (${esc(fmt(a.amount))}) off the total`}<small>${a.kind==='fee'?'A fee on the whole order, shared in proportion to each person\'s items.':a.kind==='payment'?'Looks like a balance or voucher used to pay. That is a way of paying, not a saving, so it is usually left off.':'A discount on the whole basket, shared in proportion to each person\'s items.'}</small></span></label>`).join('');
-  $('#sav').checked=S.savings;$('#pct').value=S.pct;$('#pctl').textContent=`${nm('a')} ${S.pct}% · ${nm('b')} ${100-S.pct}%`;$('#pct').setAttribute('aria-valuetext',`${nm('a')} pays ${S.pct}%, ${nm('b')} ${100-S.pct}%`);
+  $('#basis').innerHTML=c.paid==null?'':[['paid',tr('What you paid at the till ({n})',{n:fmt(c.paid)}),tr('Matches the receipt total. Each person pays in proportion to their items.')],['cost',tr('The real cost after savings ({n})',{n:fmt(c.cost)}),tr('Savings that go back onto your loyalty card count as money back, so the split comes out lower than the till total.')]].map(([v,l,s])=>`<label class="opt"><input type="radio" name="basis" value="${v}"${(c.usePaid?'paid':'cost')===v?' checked':''}><span>${esc(l)}<small>${s}</small></span></label>`).join('');
+  $('#adjs').innerHTML=c.usePaid?'':R.adjustments.map((a,i)=>`<label class="opt"><input type="checkbox" data-adj="${i}"${a.on?' checked':''}><span>${esc(a.amount<0?tr('Add {a} ({n}) to the total',{a:a.label,n:fmt(-a.amount)}):tr('Take {a} ({n}) off the total',{a:a.label,n:fmt(a.amount)}))}<small>${a.kind==='fee'?tr('A fee on the whole order, shared in proportion to each person\'s items.'):a.kind==='payment'?tr('Looks like a balance or voucher used to pay. That is a way of paying, not a saving, so it is usually left off.'):tr('A discount on the whole basket, shared in proportion to each person\'s items.')}</small></span></label>`).join('');
+  $('#sav').checked=S.savings;$('#pct').value=S.pct;$('#pctl').textContent=`${nm('a')} ${S.pct}% · ${nm('b')} ${100-S.pct}%`;$('#pct').setAttribute('aria-valuetext',tr('{a} pays {p}%, {b} {q}%',{a:nm('a'),b:nm('b'),p:S.pct,q:100-S.pct}));
   // the panel says which receipt it is showing, and slides its numbers in when that changes
-  const k=selKey(),as=$('#asel'),day=saved?saved.date:R.date,dt=day?new Date(day+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short'}):'';
-  as.innerHTML=`<b>${esc(saved?saved.desc:R.store||'Receipt')}</b><span>${esc([dt,saved?'saved':R.sample?'sample':'not saved yet'].filter(Boolean).join(' · '))}</span>`;
+  const k=selKey(),as=$('#asel'),day=saved?saved.date:R.date,dt=day?new Date(day+'T12:00').toLocaleDateString(LOC,{day:'numeric',month:'short'}):'';
+  as.innerHTML=`<b>${esc(saved?saved.desc:R.store||tr('Receipt'))}</b><span>${esc([dt,saved?tr('saved'):R.sample?tr('sample'):tr('not saved yet')].filter(Boolean).join(' · '))}</span>`;
   if(k!==aselK){if(aselK!==null&&!calm()){as.classList.remove('flash');void as.offsetWidth;as.classList.add('flash')}aselK=k}
   if(!$('#home').hidden)renderHome();
   renderRcs();
@@ -85,21 +86,21 @@ function summary(){
   const c=calc(S.receipt,S),R=S.receipt,payer=S.paidBy,other=payer==='a'?'b':'a';
   const line=it=>`  ${it.label||it.name}  ${fmt(it.price-(S.savings?it.discount:0))}`;
   const grp=(w,t)=>{const l=R.items.filter(i=>i.who===w);return l.length?`\n${t}:\n${l.map(line).join('\n')}`:''};
-  return `${R.store||'Receipt'}${R.date?' · '+R.date:''} · ${fmt(c.total)}\n${nm('a')}: ${fmt(c.a)} · ${nm('b')}: ${fmt(c.b)}\n${nm(other)} owes ${nm(payer)} ${fmt(c[other])}\n`+grp('a',nm('a'))+grp('b',nm('b'))+grp('s',`Shared (${S.pct}/${100-S.pct})`);
+  return `${R.store||tr('Receipt')}${R.date?' · '+R.date:''} · ${fmt(c.total)}\n${nm('a')}: ${fmt(c.a)} · ${nm('b')}: ${fmt(c.b)}\n${tr('{a} owes {b} {n}',{a:nm(other),b:nm(payer),n:fmt(c[other])})}\n`+grp('a',nm('a'))+grp('b',nm('b'))+grp('s',tr('Shared ({p}/{q})',{p:S.pct,q:100-S.pct}));
 }
 
 export async function handle(files){
   files=[...files].filter(f=>/^image\//.test(f.type)||f.type==='application/pdf'||/\.pdf$/i.test(f.name));
-  if(!files.length){showErr('That file type isn\'t supported. Use a photo (JPG, PNG, WebP) or a PDF.');return}
-  showErr('');busy(true,'Opening the receipt…',files.length>1?`${files.length} files`:files[0].name,undefined,0);
+  if(!files.length){showErr(tr('That file type isn\'t supported. Use a photo (JPG, PNG, WebP) or a PDF.'));return}
+  showErr('');busy(true,tr('Opening the receipt…'),files.length>1?tr('{n} files',{n:files.length}):files[0].name,undefined,0);
   try{
     let text='',imgs=[],scans=[];
     for(const f of files){
       if(/^image\//.test(f.type)){imgs.push(f);scans.push(f)}
-      else{busy(true,'Opening the PDF…',f.name,undefined,0);const r=await readPdf(f,(n,N)=>busy(true,'Reading the PDF…',N>1?`Page ${n} of ${N}`:'',(n-1)/N,1));imgs.push(...r.imgs);if(r.text.replace(/\s/g,'').length>60)text+=r.text+'\n';else scans.push(...r.imgs)}
+      else{busy(true,tr('Opening the PDF…'),f.name,undefined,0);const r=await readPdf(f,(n,N)=>busy(true,tr('Reading the PDF…'),N>1?tr('Page {n} of {N}',{n,N}):'',(n-1)/N,1));imgs.push(...r.imgs);if(r.text.replace(/\s/g,'').length>60)text+=r.text+'\n';else scans.push(...r.imgs)}
     }
-    if(scans.length)text+=await ocr(scans,(t,d,p)=>busy(true,t,d,p,1));
-    busy(true,'Finding the items…','Prices, discounts and the total',undefined,2);
+    if(scans.length)text+=await ocr(scans,(t,d,p,v)=>busy(true,tr(t,v),d&&tr(d,v),p,1));
+    busy(true,tr('Finding the items…'),tr('Prices, discounts and the total'),undefined,2);
     await new Promise(r=>setTimeout(r,60));     // let that step show before the work
     const R=parseReceipt(text);
     if(scans.length)fixDigits(R);
@@ -111,11 +112,11 @@ export async function handle(files){
       // saved to expenses before the picture was ready: give the expense its picture now
       const e=R.savedId&&LG.entries.find(x=>x.id===R.savedId&&!x.deleted);
       if(e&&!picOf(e)){setPic(e,id);e.updated=Date.now();lsave();push(e);renderLedger();upPic(id).catch(()=>{})}}).catch(()=>{});
-    if(!R.items.length)showErr('No items could be read. Try a flatter, sharper photo in good light, or add the items by hand. You can see what was read under the list.');
-    else{toast(`Read ${R.items.length} items${mem?`, ${mem} set the way you split them before`:''}${scans.length?'. Check prices against the photo':''}. Now tap whose each one is, then add it to expenses.`,false);
+    if(!R.items.length)showErr(tr('No items could be read. Try a flatter, sharper photo in good light, or add the items by hand. You can see what was read under the list.'));
+    else{toast(tr.n(R.items.length,'Read {n} item','Read {n} items')+(mem?tr.n(mem,', {n} set the way you split it before',', {n} set the way you split them before'):'')+(scans.length?tr('. Check prices against the photo'):'')+tr('. Now tap whose each one is, then add it to expenses.'),false);
       $('#mSave').classList.remove('nudge');void $('#mSave').offsetWidth;$('#mSave').classList.add('nudge')}   // point at the save button below
     $('#rc').scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'});
-  }catch(e){busy(false);showErr((e&&e.message)||'Something went wrong reading that receipt.')}
+  }catch(e){busy(false);showErr(e&&e.message?tr(e.message):tr('Something went wrong reading that receipt.'))}
 }
 
 // ---------- events ----------
@@ -138,16 +139,16 @@ $('#thumb').onclick=()=>zoomOpen($('#thumb').src);
 $('#addPic').onclick=()=>$('#addPicF').click();
 $('#addPicF').onchange=async ev=>{
   const files=[...ev.target.files].filter(f=>/^image\//.test(f.type)||f.type==='application/pdf'||/\.pdf$/i.test(f.name));ev.target.value='';
-  if(!files.length)return;const R=S.receipt,btn=$('#addPic');btn.disabled=true;btn.textContent='Making the picture…';
+  if(!files.length)return;const R=S.receipt,btn=$('#addPic');btn.disabled=true;btn.textContent=tr('Making the picture…');
   const b=await pictureFromFiles(files).catch(()=>null);
-  btn.disabled=false;btn.textContent='Add picture';
-  if(!b){toast('That file couldn\'t be turned into a picture. Try a PDF or a photo (JPG, PNG).',false);return}
+  btn.disabled=false;btn.textContent=tr('Add picture');
+  if(!b){toast(tr('That file couldn\'t be turned into a picture. Try a PDF or a photo (JPG, PNG).'),false);return}
   const id='p'+uid()+uid();
-  try{await PICS.put({id,blob:b,created:Date.now(),used:Date.now(),up:false})}catch(err){toast('There\'s no room to keep the picture on this device.',false);return}
+  try{await PICS.put({id,blob:b,created:Date.now(),used:Date.now(),up:false})}catch(err){toast(tr('There\'s no room to keep the picture on this device.'),false);return}
   R.pic=id;save();
   const e=R.savedId&&LG.entries.find(x=>x.id===R.savedId&&!x.deleted);
   if(e){setPic(e,id);e.updated=Date.now();stamp(e);lsave();push(e);renderLedger();upPic(id).catch(()=>{})}
-  if(S.receipt===R){renderList();toast(e?'Picture kept with the saved expense':'Picture added: it\'s kept with the expense when you add it',false)}};
+  if(S.receipt===R){renderList();toast(e?tr('Picture kept with the saved expense'):tr('Picture added: it\'s kept with the expense when you add it'),false)}};
 $('#zoom').onclick=()=>$('#zoom').close();     // a tap anywhere closes it (Escape too, as for any window)
 $('#undo').onclick=undo;
 
@@ -155,7 +156,7 @@ const item=el=>{const row=el.closest('.it');return row&&S.receipt.items.find(i=>
 $('#list').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const it=item(b);if(!it)return;
   if(b.dataset.w){if(it.who===b.dataset.w)return;snap();it.who=b.dataset.w;if(it.mem){delete it.mem;const m=b.closest('.it').querySelector('.memo');if(m)m.remove()}const row=b.closest('.it');row.className='it '+it.who;for(const x of row.querySelectorAll('[data-w]'))x.setAttribute('aria-pressed',x.dataset.w===it.who)}
-  else if(b.classList.contains('x')){snap();S.receipt.items=S.receipt.items.filter(i=>i!==it);renderList();toast(`Removed ${it.label||it.name||'item'}`,undo)}
+  else if(b.classList.contains('x')){snap();S.receipt.items=S.receipt.items.filter(i=>i!==it);renderList();toast(tr('Removed {a}',{a:it.label||it.name||tr('item')}),undo)}
   save();renderTotals();
 });
 $('#list').addEventListener('focusin',e=>{if(e.target.dataset.f)snap()});
@@ -167,19 +168,19 @@ $('#rmRc').onclick=()=>{const e=savedEntry();
   if(e){const R=S.receipt,o=setOf(),del=v=>{e.deleted=v;e.updated=Date.now();stamp(e);lsave();push(e)};del(true);
     if(S.draft){S.receipt=S.draft.R;useSet(S.draft.set);S.draft=null}else S.receipt=noReceipt();
     hist.length=0;$('#undo').disabled=true;save();renderAll();renderLedger();
-    toast(`Deleted ${e.desc} from expenses`,()=>{del(false);stashDraft();S.receipt=R;useSet(o);rcOpen=true;save();renderAll();renderLedger()});return}
-  snap();const was=S.receipt.store||'Receipt';S.receipt=noReceipt();save();renderAll();toast(`Removed ${was}`,undo)};
+    toast(tr('Deleted {d} from expenses',{d:e.desc}),()=>{del(false);stashDraft();S.receipt=R;useSet(o);rcOpen=true;save();renderAll();renderLedger()});return}
+  snap();const was=S.receipt.store||tr('Receipt');S.receipt=noReceipt();save();renderAll();toast(tr('Removed {a}',{a:was}),undo)};
 // no PDF or photo: start an empty receipt and type the items in
-$('#manual').onclick=()=>{snap();S.draft=null;rcOpen=true;S.receipt={...noReceipt(),none:false,store:'Receipt',date:today()};save();renderAll();$('#add').click()};
+$('#manual').onclick=()=>{snap();S.draft=null;rcOpen=true;S.receipt={...noReceipt(),none:false,store:tr('Receipt'),date:today()};save();renderAll();$('#add').click()};
 $('#add').onclick=()=>{snap();S.receipt.items.push({id:uid(),name:'',label:'',qty:1,price:0,discount:0,who:'s'});save();renderAll();const ins=$('#list').querySelectorAll('.it:last-child input');ins[0]&&ins[0].focus()};
 for(const b of document.querySelectorAll('[data-all]'))b.onclick=()=>{snap();S.receipt.items.forEach(i=>i.who=b.dataset.all);save();renderAll()};
 $('#payer').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.paidBy=b.dataset.p;save();renderTotals()};
-$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast('Summary copied',false)}catch(e){toast('Copy was blocked by the browser',false)}};
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());toast(tr('Summary copied'),false)}catch(e){toast(tr('Copy was blocked by the browser'),false)}};
 $('#basis').onchange=e=>{if(e.target.name!=='basis')return;S.basis=e.target.value;save();renderTotals()};
 $('#sav').onchange=e=>{S.savings=e.target.checked;save();renderAll()};
 $('#pct').oninput=e=>{S.pct=+e.target.value;save();renderTotals()};
 $('#adjs').onchange=e=>{const i=e.target.dataset.adj;if(i==null)return;snap();S.receipt.adjustments[i].on=e.target.checked;save();renderTotals()};
-for(const w of ['a','b']){const el=$('#n'+w);el.value=S.names[w];el.oninput=()=>{S.names[w]=el.value.trim()||(w==='a'?'Me':'Partner');save();renderTotals();for(const x of document.querySelectorAll(`#list [data-w=${w}]`))x.textContent=nm(w);renderLedger();renderAccount();if(synced())RSSync.setNames({...S.names})}}
+for(const w of ['a','b']){const el=$('#n'+w);el.value=nm(w);el.oninput=()=>{S.names[w]=el.value.trim()||(w==='a'?'Me':'Partner');save();renderTotals();for(const x of document.querySelectorAll(`#list [data-w=${w}]`))x.textContent=nm(w);renderLedger();renderAccount();if(synced())RSSync.setNames({...S.names})}}
 export function savedEntry(){const id=S.receipt.savedId;return id?LG.entries.find(e=>e.id===id&&!e.deleted):null}
 
 // ----- the receipts list on the split page -----
@@ -203,16 +204,16 @@ function pickRc(k){
   if(k==='draft'){if(!S.draft)return;S.receipt=S.draft.R;useSet(S.draft.set);S.draft=null}
   else{const e=LG.entries.find(x=>x.id===k&&!x.deleted);if(!e)return;stashDraft();const {R,set}=rcOfEntry(e,S.savings);S.receipt=R;useSet(set);R.base=sig()}
   rcOpen=rcScroll=true;hist.length=0;$('#undo').disabled=true;save();renderAll();
-  if(back)toast(`Changes to ${ex.desc} weren't saved`,back,'Go back');
+  if(back)toast(tr('Changes to {d} weren\'t saved',{d:ex.desc}),back,tr('Go back'));
 }
 function rcHead(c,sel){
   let t,a,b,n,date,title,tags=[];
   if(c.e&&!sel){const e=c.e;t=e.amount;a=e.owe.a;b=e.owe.b;n=e.items.length;date=e.date;title=e.desc}
-  else{const R=c.R||S.receipt,k=calc(R,sel?S:c.set);t=k.total;a=k.a;b=k.b;n=R.items.length;date=c.e?c.e.date:R.date;title=c.e?c.e.desc:R.store||'Receipt';
-    if(c.k==='draft')tags.push(R.sample?'Sample':'Not saved yet');else if(R.base&&sig()!==R.base)tags.push('Changes not saved')}
-  const d=date?new Date(date+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short'}):'',tot=Math.abs(a)+Math.abs(b)||1;
+  else{const R=c.R||S.receipt,k=calc(R,sel?S:c.set);t=k.total;a=k.a;b=k.b;n=R.items.length;date=c.e?c.e.date:R.date;title=c.e?c.e.desc:R.store||tr('Receipt');
+    if(c.k==='draft')tags.push(R.sample?tr('Sample'):tr('Not saved yet'));else if(R.base&&sig()!==R.base)tags.push(tr('Changes not saved'))}
+  const d=date?new Date(date+'T12:00').toLocaleDateString(LOC,{day:'numeric',month:'short'}):'',tot=Math.abs(a)+Math.abs(b)||1;
   return `<span class="chev" aria-hidden="true">›</span><span class="rt"><b>${esc(title)}</b>${tags.map(x=>` <span class="tag">${esc(x)}</span>`).join('')}
-    <small>${esc([d,`${n} item${n===1?'':'s'}`,`${nm('a')} ${efmt(a)} · ${nm('b')} ${efmt(b)}`].filter(Boolean).join(' · '))}</small></span>
+    <small>${esc([d,tr.n(n,'{n} item','{n} items'),`${nm('a')} ${efmt(a)} · ${nm('b')} ${efmt(b)}`].filter(Boolean).join(' · '))}</small></span>
     <span class="rv"><b>${esc(efmt(t))}</b><span class="mb" aria-hidden="true"><i class="a" style="width:${Math.max(0,a)/tot*100}%"></i><i class="b" style="width:${Math.max(0,b)/tot*100}%"></i></span></span>`;
 }
 export function renderRcs(){
@@ -227,7 +228,7 @@ export function renderRcs(){
   if(fresh){rcKey=key;
     $('#rcHold').append($('#rc'));  // the editor steps out while the list is rebuilt, then goes into the open card
     box.innerHTML=cards.map(c=>`<div class="rcard${c.k===sel?' sel':''}" data-k="${esc(c.k)}"><button type="button" class="rhead"></button><div class="rbody"><div></div></div></div>`).join('')
-      +(more?`<button type="button" class="ghost rmore">Show ${more} older receipt${more===1?'':'s'}</button>`:'');
+      +(more?`<button type="button" class="ghost rmore">${tr.n(more,'Show {n} older receipt','Show {n} older receipts')}</button>`:'');
     const host=box.querySelector('.rcard.sel .rbody>div');if(host)host.append($('#rc'));
   }
   for(const c of cards){const card=box.querySelector(`.rcard[data-k="${CSS.escape(c.k)}"]`),h=card.firstElementChild,on=c.k===sel;
@@ -250,11 +251,11 @@ $('#rcs').addEventListener('click',e=>{
 
 function receiptDraft(){
   const c=calc(S.receipt,S),R=S.receipt;
-  return {desc:R.store||'Receipt',amount:c.total,receiptTotal:c.total,date:R.date||today(),paidBy:S.paidBy,method:'items',fromReceipt:true,
-    items:R.items.map(i=>({label:i.label||i.name||'Item',price:r2(i.price-(S.savings?i.discount:0)),who:i.who})),itemsOwe:{a:c.a,b:c.b},pct:S.pct,
+  return {desc:R.store||tr('Receipt'),amount:c.total,receiptTotal:c.total,date:R.date||today(),paidBy:S.paidBy,method:'items',fromReceipt:true,
+    items:R.items.map(i=>({label:i.label||i.name||tr('Item'),price:r2(i.price-(S.savings?i.discount:0)),who:i.who})),itemsOwe:{a:c.a,b:c.b},pct:S.pct,
     // the whole receipt, so either phone can open it again exactly as it was split
     rc:{store:String(R.store||'').slice(0,60),date:R.date||'',currency:R.currency||'EUR',subtotal:R.subtotal!=null?R.subtotal:null,total:R.total!=null?R.total:null,
-      items:R.items.map(i=>({id:i.id,label:i.label||i.name||'Item',qty:i.qty||1,price:i.price,discount:i.discount||0,who:i.who})),
+      items:R.items.map(i=>({id:i.id,label:i.label||i.name||tr('Item'),qty:i.qty||1,price:i.price,discount:i.discount||0,who:i.who})),
       adjustments:R.adjustments.map(a=>({label:a.label,amount:a.amount,kind:a.kind,on:!!a.on})),savings:S.savings,basis:S.basis,...(R.pic?{pic:R.pic}:{})}};
 }
 $('#saveExp').onclick=()=>{const d=receiptDraft(),ex=savedEntry();

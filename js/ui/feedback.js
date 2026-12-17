@@ -1,10 +1,11 @@
 // Messages: the toast at the bottom, the error line and the busy panel while a receipt is read.
+import {tr} from '../lang.js';
 import {$, calm} from '../util.js';
 
 let tt;
 let toastFn=null;
 // toast(message, action?, label?): the action is a button on it (Undo unless labelled)
-export function toast(msg,act,label){$('#toastT').textContent=msg;toastFn=typeof act==='function'?act:null;$('#toastU').textContent=label||'Undo';$('#toastU').hidden=!toastFn;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(hideToast,6000)}
+export function toast(msg,act,label){$('#toastT').textContent=msg;toastFn=typeof act==='function'?act:null;$('#toastU').textContent=label||tr('Undo');$('#toastU').hidden=!toastFn;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(hideToast,6000)}
 export function hideToast(){$('#toast').classList.remove('on')}
 $('#toastU').onclick=()=>{const f=toastFn;hideToast();f&&f()};
 export function showErr(m){const e=$('#err');e.textContent=m;e.classList.toggle('on',!!m)}
@@ -24,7 +25,7 @@ export function busy(on,t,s,p,step){
     if(!was){busyT0=Date.now();$('#busyW').textContent='';
       const r=b.getBoundingClientRect();if(r.top>innerHeight-60||r.bottom<60)b.scrollIntoView({block:'center',behavior:calm()?'auto':'smooth'})}
     // reassure when it takes a while
-    const tick=()=>{const sec=(Date.now()-busyT0)/1000;$('#busyW').textContent=sec>25?'Still working. A long or blurry photo can take up to a minute.':sec>4?'This can take a little while. It is all read on this device, nothing is uploaded.':''};
+    const tick=()=>{const sec=(Date.now()-busyT0)/1000;$('#busyW').textContent=sec>25?tr('Still working. A long or blurry photo can take up to a minute.'):sec>4?tr('This can take a little while. It is all read on this device, nothing is uploaded.'):''};
     tick();busyTm=setInterval(tick,1000);
   }
 }

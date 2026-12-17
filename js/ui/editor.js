@@ -2,6 +2,7 @@
 import {pictureFromFiles} from '../engines/files.js';
 import {balance, CAT, CATS, guessCat, other, picOf, repStart} from '../engines/ledger.js';
 import {PICS} from '../engines/pics.js';
+import {LOC, tr} from '../lang.js';
 import {efmt, fnum, LG, live, lsave, nm, persistOnce, push, S, save, stamp, SYNC, synced} from '../state.js';
 import {renderLedger, runRepeats} from './expenses.js';
 import {toast} from './feedback.js';
@@ -13,21 +14,21 @@ import {$, esc, pnum, r2, today, uid} from '../util.js';
 let ED=null;
 const edDlg=$('#ed');
 var edPicURL=null;
-$('#edPic').onclick=async()=>{const pb=$('#edPic'),s=$('#edPicS');if(!pb.dataset.pic)return $('#edPicF').click();pb.disabled=true;s.textContent='Getting the receipt…';
+$('#edPic').onclick=async()=>{const pb=$('#edPic'),s=$('#edPicS');if(!pb.dataset.pic)return $('#edPicF').click();pb.disabled=true;s.textContent=tr('Getting the receipt…');
   // a message would be hidden behind this window as a toast, so it goes in the button itself
-  let msg='';const ok=await showPic(pb.dataset.pic,null,m=>msg=m);pb.disabled=false;s.textContent=ok?'Check the items and prices against it':msg};
+  let msg='';const ok=await showPic(pb.dataset.pic,null,m=>msg=m);pb.disabled=false;s.textContent=ok?tr('Check the items and prices against it'):msg};
 // a receipt saved before pictures were kept: choose its PDF or photo to keep one with the expense
 $('#edPicR').onclick=()=>$('#edPicF').click();
 $('#edPicF').onchange=async ev=>{
   const files=[...ev.target.files].filter(f=>/^image\//.test(f.type)||f.type==='application/pdf'||/\.pdf$/i.test(f.name));ev.target.value='';
   const pb=$('#edPic'),s=$('#edPicS'),e=ED&&ED.id&&LG.entries.find(x=>x.id===ED.id&&!x.deleted);
   if(!files.length||!ED)return;
-  pb.disabled=true;s.textContent='Making the picture…';
+  pb.disabled=true;s.textContent=tr('Making the picture…');
   const b=await pictureFromFiles(files).catch(()=>null);
   pb.disabled=false;
-  if(!b){s.textContent='That file couldn\'t be turned into a picture. Try a PDF or a photo (JPG, PNG).';return}
+  if(!b){s.textContent=tr('That file couldn\'t be turned into a picture. Try a PDF or a photo (JPG, PNG).');return}
   const id='p'+uid()+uid();
-  try{await PICS.put({id,blob:b,created:Date.now(),used:Date.now(),up:false})}catch(err){s.textContent='There\'s no room to keep the picture on this device.';return}
+  try{await PICS.put({id,blob:b,created:Date.now(),used:Date.now(),up:false})}catch(err){s.textContent=tr('There\'s no room to keep the picture on this device.');return}
   // a saved expense keeps it straight away; a new one when it is saved
   const old=e?picOf(e):ED.pic||'';
   if(e){setPic(e,id);e.updated=Date.now();stamp(e);lsave();push(e);renderLedger();upPic(id).catch(()=>{})}
@@ -35,11 +36,11 @@ $('#edPicF').onchange=async ev=>{
   if((e&&S.receipt.savedId===e.id)||(!e&&ED.fromReceipt)){S.receipt.pic=id;save();showThumb()}
   // the picture it replaces goes from the shared list (this device tidies its own copy later)
   if(old&&old!==id&&e&&synced()&&RSSync.delPic)RSSync.delPic(old).catch(()=>{});
-  edPicShow(id);s.textContent=e?'Kept with this expense. Tap to see it.':'Kept with this expense when you save it.';
+  edPicShow(id);s.textContent=e?tr('Kept with this expense. Tap to see it.'):tr('Kept with this expense when you save it.');
 };
 function edPicShow(pic){const pb=$('#edPic'),im=$('#edPicI');
-  pb.dataset.pic=pic;im.hidden=true;$('#edPicT').textContent=pic?'See the original receipt':'Add a receipt picture';
-  $('#edPicS').textContent=pic?'Check the items and prices against it':'A photo or PDF of the receipt, kept with this expense';$('#edPicR').hidden=!pic;
+  pb.dataset.pic=pic;im.hidden=true;$('#edPicT').textContent=pic?tr('See the original receipt'):tr('Add a receipt picture');
+  $('#edPicS').textContent=pic?tr('Check the items and prices against it'):tr('A photo or PDF of the receipt, kept with this expense');$('#edPicR').hidden=!pic;
   if(pic)loadPic(pic,false).then(b=>{if(!b||pb.dataset.pic!==pic)return;if(edPicURL)URL.revokeObjectURL(edPicURL);edPicURL=URL.createObjectURL(b);im.src=edPicURL;im.hidden=false}).catch(()=>{});
 }
 export function openEd(init){
@@ -51,9 +52,9 @@ export function openEd(init){
   const org=ED.src&&LG.entries.find(x=>x.id===ED.src&&!x.deleted);ED.org=org||null;
   ED.repOn=!!(org?org.rep:ED.rep);ED.showM=false;
   $('#edRep').checked=ED.repOn;$('#edRepW').hidden=pay||!!(ED.items&&ED.items.length)||(!!ED.src&&!org);
-  $('#edRepS').textContent=org?`Added automatically each month from the ${new Date(org.date+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short'})} expense. Untick to stop it.`:'Added again on the same day each month, split the same way';
+  $('#edRepS').textContent=org?tr('Added automatically each month from the {d} expense. Untick to stop it.',{d:new Date(org.date+'T12:00').toLocaleDateString(LOC,{day:'numeric',month:'short'})}):tr('Added again on the same day each month, split the same way');
   $('#edMore').open=false;$('#edMore').hidden=!ED.id;
-  $('#edH').textContent=pay?(ED.id?'Edit payment':'Settle up'):(ED.id?'Edit expense':'Add expense');
+  $('#edH').textContent=tr(pay?(ED.id?'Edit payment':'Settle up'):(ED.id?'Edit expense':'Add expense'));
   $('#edExp').hidden=$('#edExp2').hidden=pay;$('#edDirW').hidden=!pay;
   $('#edD').value=ED.desc;$('#edA').value=ED.amount?fnum(ED.amount):'';$('#edT').value=ED.date;
   // a saved receipt's picture: the button always, a preview when this phone already has it
@@ -66,39 +67,39 @@ export function openEd(init){
 }
 function edButtons(){
   for(const b of document.querySelectorAll('#edP button')){b.textContent=nm(b.dataset.p);b.setAttribute('aria-pressed',ED.paidBy===b.dataset.p)}
-  for(const b of document.querySelectorAll('#edDir button')){b.textContent=`${nm(b.dataset.d)} paid ${nm(other(b.dataset.d))}`;b.setAttribute('aria-pressed',ED.from===b.dataset.d)}
+  for(const b of document.querySelectorAll('#edDir button')){b.textContent=tr('{a} paid {b}',{a:nm(b.dataset.d),b:nm(other(b.dataset.d))});b.setAttribute('aria-pressed',ED.from===b.dataset.d)}
   for(const b of document.querySelectorAll('#edM button')){b.hidden=b.dataset.m==='items'&&!ED.itemsOwe;b.setAttribute('aria-pressed',ED.method===b.dataset.m)}
   // a receipt split by its items: say so in a line, and tuck the other ways of splitting behind "Change"
   const tuck=ED.method==='items'&&!!ED.itemsOwe&&!ED.showM;$('#edMLine').hidden=!tuck;$('#edM').hidden=tuck;
-  $('#edCat').innerHTML=CATS.map(([k,n,c])=>`<button type="button" data-c="${k}" aria-pressed="${ED.cat===k}" style="--cc:${c}"><i aria-hidden="true"></i>${esc(n)}</button>`).join('');
+  $('#edCat').innerHTML=CATS.map(([k,n,c])=>`<button type="button" data-c="${k}" aria-pressed="${ED.cat===k}" style="--cc:${c}"><i aria-hidden="true"></i>${esc(tr(n))}</button>`).join('');
 }
 // a receipt's items, grouped by whose they are (as in the expenses list)
 function edItemsHTML(){
   const pct=ED.pct!=null?ED.pct:50,g={a:[],s:[],b:[]};for(const i of ED.items)(g[i.who]||g.s).push(i);
-  const head={a:nm('a'),b:nm('b'),s:`Shared · ${nm('a')} ${pct}% / ${nm('b')} ${100-pct}%`},sum=l=>l.reduce((t,i)=>t+(+i.price||0),0);
+  const head={a:nm('a'),b:nm('b'),s:tr('Shared · {a} {p}% / {b} {q}%',{a:nm('a'),b:nm('b'),p:pct,q:100-pct})},sum=l=>l.reduce((t,i)=>t+(+i.price||0),0);
   return ['a','s','b'].map(w=>g[w].length?`<div class="rg ${w}"><div class="rgh"><b>${esc(head[w])}</b><span>${esc(efmt(sum(g[w])))}</span></div><ul>${g[w].map(i=>`<li><span>${esc(i.label)}</span><span>${esc(efmt(i.price))}</span></li>`).join('')}</ul></div>`:'').join('');
 }
 // the inputs under "Split" depend on the method; drawn only when the method changes, so typing keeps focus
 function edMethod(){
   const v=ED.val,m=ED.method,inp=(k,who,label,mode)=>`<label class="fld f${who}"><span>${esc(label)}</span><input data-v="${k}" inputmode="${mode}" value="${esc(v[k])}" autocomplete="off"></label>`;
-  $('#edX').innerHTML=m==='exact'?`<div class="two">${inp('a','a',nm('a')+' pays','decimal')}${inp('b','b',nm('b')+' pays','decimal')}</div>`
+  $('#edX').innerHTML=m==='exact'?`<div class="two">${inp('a','a',tr('{a} pays',{a:nm('a')}),'decimal')}${inp('b','b',tr('{a} pays',{a:nm('b')}),'decimal')}</div>`
     :m==='percent'?`<div class="two">${inp('pa','a',nm('a')+' %','decimal')}${inp('pb','b',nm('b')+' %','decimal')}</div>`
-    :m==='shares'?`<div class="two">${inp('sa','a',nm('a')+' shares','decimal')}${inp('sb','b',nm('b')+' shares','decimal')}</div>`
-    :`<p class="note">${m==='items'?'Each person pays for the receipt items assigned to them, and half of the shared ones.':'Each pays half.'}</p>`;
+    :m==='shares'?`<div class="two">${inp('sa','a',tr('{a} shares',{a:nm('a')}),'decimal')}${inp('sb','b',tr('{a} shares',{a:nm('b')}),'decimal')}</div>`
+    :`<p class="note">${m==='items'?tr('Each person pays for the receipt items assigned to them, and half of the shared ones.'):tr('Each pays half.')}</p>`;
   if(m==='percent'){const p=$('#edX [data-v=pb]');if(p)p.value=fnum(100-pnum(v.pa)).replace(/[.,]00$/,'')}
   $('#edA').disabled=m==='items';
   const box=$('#edItems');box.hidden=!(ED.items&&ED.items.length);
-  if(!box.hidden){$('#edItemsL').innerHTML=edItemsHTML();$('#edItemsN').textContent=`${ED.items.length} item${ED.items.length===1?'':'s'}`;
+  if(!box.hidden){$('#edItemsL').innerHTML=edItemsHTML();$('#edItemsN').textContent=tr.n(ED.items.length,'{n} item','{n} items');
     $('#edOpenRc').hidden=!ED.id||!!ED.fromReceipt}
 }
 function edCalc(){
   const T=r2(ED.amount),v=ED.val;
-  if(!(T>0))return {err:'Enter the amount.'};
+  if(!(T>0))return {err:tr('Enter the amount.')};
   let a;
   if(ED.method==='items'){const s=ED.itemsOwe.a+ED.itemsOwe.b;a=s?r2(T*ED.itemsOwe.a/s):0}
-  else if(ED.method==='exact'){const A=pnum(v.a),B=pnum(v.b);if(Math.abs(A+B-T)>.004)return {err:`The two amounts add up to ${efmt(A+B)}, not ${efmt(T)}.`};if(A<0||B<0)return {err:'Amounts can\'t be negative.'};a=A}
-  else if(ED.method==='percent'){const p=pnum(v.pa);if(p<0||p>100)return {err:'Use a percentage from 0 to 100.'};a=r2(T*p/100)}
-  else if(ED.method==='shares'){const x=pnum(v.sa),y=pnum(v.sb);if(x<0||y<0||x+y<=0)return {err:'Give at least one share.'};a=r2(T*x/(x+y))}
+  else if(ED.method==='exact'){const A=pnum(v.a),B=pnum(v.b);if(Math.abs(A+B-T)>.004)return {err:tr('The two amounts add up to {a}, not {b}.',{a:efmt(A+B),b:efmt(T)})};if(A<0||B<0)return {err:tr('Amounts can\'t be negative.')};a=A}
+  else if(ED.method==='percent'){const p=pnum(v.pa);if(p<0||p>100)return {err:tr('Use a percentage from 0 to 100.')};a=r2(T*p/100)}
+  else if(ED.method==='shares'){const x=pnum(v.sa),y=pnum(v.sb);if(x<0||y<0||x+y<=0)return {err:tr('Give at least one share.')};a=r2(T*x/(x+y))}
   else a=r2(T/2);
   return {owe:{a,b:r2(T-a)}};
 }
@@ -108,11 +109,11 @@ function edPreview(){
     const ok=ED.amount>0,to=other(ED.from);bad=!ok;
     let after=balance(live());if(ED.id){const old=LG.entries.find(e=>e.id===ED.id);if(old)after-=old.from==='a'?old.amount:-old.amount}
     after=r2(after+(ED.from==='a'?1:-1)*(ok?ED.amount:0));
-    html=ok?`<b>${esc(nm(ED.from))} pays ${esc(nm(to))} ${esc(efmt(ED.amount))}</b>${Math.abs(after)<.005?'Afterwards you\'re all settled up.':`Afterwards ${esc(nm(after>0?'b':'a'))} owes ${esc(nm(after>0?'a':'b'))} ${esc(efmt(Math.abs(after)))}.`}`:'Enter the amount.';
+    html=ok?`<b>${esc(tr('{a} pays {b} {n}',{a:nm(ED.from),b:nm(to),n:efmt(ED.amount)}))}</b>${esc(Math.abs(after)<.005?tr('Afterwards you\'re all settled up.'):tr('Afterwards {a} owes {b} {n}.',{a:nm(after>0?'b':'a'),b:nm(after>0?'a':'b'),n:efmt(Math.abs(after))}))}`:esc(tr('Enter the amount.'));
   }else{
     const c=edCalc();bad=!!c.err;
     if(bad)html=esc(c.err);
-    else{const o=other(ED.paidBy);html=`<b>${esc(nm('a'))} ${esc(efmt(c.owe.a))} · ${esc(nm('b'))} ${esc(efmt(c.owe.b))}</b>${c.owe[o]>0?`${esc(nm(o))} owes ${esc(nm(ED.paidBy))} ${esc(efmt(c.owe[o]))} for this.`:'Nobody owes anything for this.'}`}
+    else{const o=other(ED.paidBy);html=`<b>${esc(nm('a'))} ${esc(efmt(c.owe.a))} · ${esc(nm('b'))} ${esc(efmt(c.owe.b))}</b>${esc(c.owe[o]>0?tr('{a} owes {b} {n} for this.',{a:nm(o),b:nm(ED.paidBy),n:efmt(c.owe[o])}):tr('Nobody owes anything for this.'))}`}
   }
   R.innerHTML=html;R.className=bad?'bad':'';$('#edS').disabled=bad;
 }
@@ -144,7 +145,7 @@ $('#edS').onclick=()=>{
   const now=Date.now();let rec;
   if(ED.mode==='payment'){if(!(ED.amount>0))return;rec={type:'payment',amount:r2(ED.amount),date:ED.date,from:ED.from}}
   else{const c=edCalc();if(c.err)return;
-    rec={type:'expense',desc:ED.desc.trim()||'Expense',amount:r2(ED.amount),date:ED.date,paidBy:ED.paidBy,method:ED.method,owe:c.owe,
+    rec={type:'expense',desc:ED.desc.trim()||tr('Expense'),amount:r2(ED.amount),date:ED.date,paidBy:ED.paidBy,method:ED.method,owe:c.owe,
       val:{a:pnum(ED.val.a),b:pnum(ED.val.b),pa:pnum(ED.val.pa),sa:pnum(ED.val.sa),sb:pnum(ED.val.sb)}};
     rec.cat=CAT[ED.cat]?ED.cat:'other';
     if(ED.items){rec.items=ED.items;rec.itemsOwe=ED.itemsOwe;if(ED.pct!=null)rec.pct=ED.pct;if(ED.rc)rec.rc=ED.rc}
@@ -159,11 +160,11 @@ $('#edS').onclick=()=>{
   if(rec.type==='expense'&&ED.pic&&picOf(e)!==ED.pic)setPic(e,ED.pic);     // a picture added before saving
   stamp(e);lsave();push(e);persistOnce();edDlg.close();runRepeats();renderLedger();
   if(picOf(e))upPic(picOf(e)).catch(()=>{});      // its picture, to the shared list
-  if(ED.fromReceipt){S.receipt.savedId=e.id;S.receipt.base=sig();delete S.receipt.sample;save();renderTotals();toast(ED.id?'Saved expense updated':'Added to expenses',()=>{location.hash='expenses'},'View')}
-  else if(!$('#split').hidden)toast(rec.type==='payment'?'Payment recorded':ED.id?'Expense updated':'Expense added',()=>{location.hash='expenses'},'View');
-  else toast(rec.type==='payment'?'Payment recorded':ED.id?'Expense updated':'Expense added',false);
+  if(ED.fromReceipt){S.receipt.savedId=e.id;S.receipt.base=sig();delete S.receipt.sample;save();renderTotals();toast(tr(ED.id?'Saved expense updated':'Added to expenses'),()=>{location.hash='expenses'},tr('View'))}
+  else if(!$('#split').hidden)toast(tr(rec.type==='payment'?'Payment recorded':ED.id?'Expense updated':'Expense added'),()=>{location.hash='expenses'},tr('View'));
+  else toast(tr(rec.type==='payment'?'Payment recorded':ED.id?'Expense updated':'Expense added'),false);
 };
 $('#edDel').onclick=()=>{const e=LG.entries.find(x=>x.id===ED.id);if(!e)return;
   e.deleted=true;e.updated=Date.now();stamp(e);lsave();push(e);edDlg.close();renderLedger();renderTotals();
-  toast(`Deleted ${e.type==='payment'?'payment':e.desc}`,()=>{e.deleted=false;e.updated=Date.now();stamp(e);lsave();push(e);renderLedger();renderTotals()})};
+  toast(tr('Deleted {d}',{d:e.type==='payment'?tr('payment'):e.desc}),()=>{e.deleted=false;e.updated=Date.now();stamp(e);lsave();push(e);renderLedger();renderTotals()})};
 edDlg.addEventListener('click',e=>{if(e.target===edDlg)edDlg.close()});

@@ -31,6 +31,12 @@ Used on phones (mainly Android) and on PC.
 - **Firestore rules:** when `firestore.rules` changes, the owner must paste it into the Firebase
   console (Firestore Database, Rules, Publish). Tell them in your answer; you can't publish it.
 - Plain, friendly wording in the UI; no jargon. Respect `prefers-reduced-motion`.
+- **Two languages, English and European Portuguese, always both complete.** Every text the app shows
+  goes through `tr()` (or `tr.n()` for singular and plural) and has its Portuguese in `js/lang/pt.js`:
+  Portugal's Portuguese (talão, despesa, telemóvel, partilhar, ecrã), informal "tu". Write the English
+  text with `{names}` for what changes (`tr('{a} owes {b} {n}',{a,b,n})`), never built with `${}`, so
+  each language can put the words in its own order. Money, numbers and dates use `LOC`.
+  `npm test` fails when a text has no Portuguese or a translation is left over.
 - **Accessible in every theme:** text contrast at least 4.5:1 in all themes, light and dark (muted text
   on a tinted background uses `--mute2`, not `--mute`); every control has a name that includes its
   visible text (extra words for screen readers go in a `.vh` span, which is read but not shown); every
@@ -55,6 +61,9 @@ Used on phones (mainly Android) and on PC.
   - `js/ui/`: one module per page or window (`split`, `expenses`, `home`, `editor`, `account`, `welcome`,
     `backup`, `splitwise`, `router`, `theme-picker`, `pictures`, `feedback`).
   - `js/ui/later.js`: the windows that load on first use (see Start-up speed below).
+  - `js/lang.js`: the language in use (`LANG`), `tr()` and `LOC`; `js/lang/pt.js`: the Portuguese
+    dictionary; `js/engines/i18n.js`: the translation engine; `js/ui/translate.js`: puts the text of
+    `index.html` into the language at start.
   - `js/util.js`: small helpers (`$`, `esc`, `r2`, `norm`, `calm`, dates).
   - Engines get what they work on as arguments (`balance(live())`, `applyMemory(R,live())`,
     `dueCopies(entries,today)`, `ocr(blobs,say)`), so keep page and state access in `js/ui/`.
@@ -123,6 +132,15 @@ Used on phones (mainly Android) and on PC.
   windows opened now and then (tour and names, Splitwise import, theme, backup) load when first opened
   through `js/ui/later.js`. `tests/files.test.js` fails if the preload list or `FILES` in `sw.js` misses
   a file, so update both when adding a module.
+- **Languages:** chosen in the menu (Language) or on the tour's first screen, else the phone's
+  language (Portuguese for any `pt`), else English; saved as `receipt-splitter-lang`. Switching reloads
+  the app. The English text is the dictionary key. `index.html` stays in English: `translatePage()`
+  translates its text and its placeholder, aria-label, title and alt at start (a `data-t` element is
+  translated whole), and `js/theme.js` keeps the page hidden until then in Portuguese, so English never
+  flashes. Names from data (categories, ways of splitting, theme names) are translated where shown.
+  The stand-in names Me and Partner show as Eu and Parceiro(a). The app's name, Receipt splitter, and
+  the manifest (home screen name and shortcuts) stay in English. sync.js translates its messages
+  through `RSApp.tr`. `tests/i18n-keys.js` finds every text; run it with node to list what's missing.
 - **Windows:** forms and the receipt picture are `<dialog>`s opened with `showModal()`, so they stack
   above each other and the page behind can't scroll (`html:has(dialog[open])`). A toast sits under
   an open dialog and can't be seen: show messages inside the dialog instead.

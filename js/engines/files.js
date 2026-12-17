@@ -49,18 +49,19 @@ async function prep(blob){
   return canvasBlob(cv,.92);
 }
 let ocrW=null,ocrN=1,ocrK=1,ocrSay=()=>{};
-// say(title, detail, progress) tells how it's going
+// say(title, detail, progress, vars) tells how it's going: English texts with {name}s filled in from vars,
+// which the page translates
 export async function ocr(blobs,say=()=>{}){
   if(!ocrW){
     say('Getting text recognition ready…','First time only on this device');
     await addScript(V('tesseract.min.js'));
     ocrW=await Tesseract.createWorker('por',1,{workerPath:V('worker.min.js'),corePath:V('tesseract-core-simd-lstm.wasm.js'),langPath:new URL('vendor',location.href).href,gzip:true,workerBlobURL:false,
-      logger:m=>{if(m.status==='recognizing text')ocrSay('Reading the text…',`${Math.round(m.progress*100)}%${ocrN>1?` of photo ${ocrK} of ${ocrN}`:''}`,m.progress)}});
+      logger:m=>{if(m.status==='recognizing text')ocrSay('Reading the text…',ocrN>1?'{p}% of photo {k} of {n}':'{p}%',m.progress,{p:Math.round(m.progress*100),k:ocrK,n:ocrN})}});
     await ocrW.setParameters({tessedit_pageseg_mode:'4',preserve_interword_spaces:'0'});
   }
   ocrSay=say;let text='';
   ocrN=blobs.length;ocrK=0;
-  for(const b of blobs){ocrK++;say('Reading the text…',`Sharpening the image${ocrN>1?` (photo ${ocrK} of ${ocrN})`:''}`);const {data}=await ocrW.recognize(await prep(b));text+=data.text+'\n'}
+  for(const b of blobs){ocrK++;say('Reading the text…',ocrN>1?'Sharpening the image (photo {k} of {n})':'Sharpening the image',undefined,{k:ocrK,n:ocrN});const {data}=await ocrW.recognize(await prep(b));text+=data.text+'\n'}
   return text;
 }
 // one tall picture of all the pages or photos, in grey, made smaller until it is under PIC_MAX

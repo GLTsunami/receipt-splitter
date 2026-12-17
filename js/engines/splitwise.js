@@ -51,7 +51,8 @@ function swCat(c,desc){const t=norm(c||'');
     :/taxi|car|fuel|combust|parking|estacion|bus|train|plane|aviao|transport|bicycle|bicicleta/.test(t)?'trans':/household|casa|furniture|mobil|maintenance|manuten|pets|animais|services|clean|limpeza/.test(t)?'home'
     :/movies|cinema|music|musica|game|jogo|sport|desporto|entertain|entreten|liquor|bebida|hotel|travel|viag/.test(t)?'fun':/medical|medic|saude|health|farm/.test(t)?'health':'';
   return k||guessCat(desc)}
-export function swEntries(P,ia,ib){
+// untitled: the description for an expense the file gives none (in the app's language)
+export function swEntries(P,ia,ib,untitled='Splitwise expense'){
   const seen=new Map(),res={list:[],others:0,none:0,bal:0},now=Date.now();
   P.rows.forEach((r,k)=>{
     const va=r2(r.vals[ia]),vb=r2(r.vals[ib]);
@@ -66,7 +67,7 @@ export function swEntries(P,ia,ib){
     if(/^payment$/i.test(r.cat)||repay)e={...base,type:'payment',amount:Math.abs(va),from:va>0?'a':'b'};
     else{const paidBy=va>0?'a':'b',owed=Math.abs(va);let amount=r.cost>0?r.cost:owed,own=r2(amount-owed);if(own<0){amount=owed;own=0}
       const owe=paidBy==='a'?{a:own,b:owed}:{a:owed,b:own};
-      e={...base,type:'expense',desc:(r.desc||'Splitwise expense').slice(0,60),amount:r2(amount),paidBy,method:'exact',owe,val:{a:owe.a,b:owe.b},cat:swCat(r.cat,r.desc)}}
+      e={...base,type:'expense',desc:(r.desc||untitled).slice(0,60),amount:r2(amount),paidBy,method:'exact',owe,val:{a:owe.a,b:owe.b},cat:swCat(r.cat,r.desc)}}
     res.bal+=va;res.list.push(e);
   });
   res.bal=r2(res.bal);return res;

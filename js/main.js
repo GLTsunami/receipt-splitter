@@ -1,5 +1,6 @@
 // Starts the app: offline install, the first drawing of each page, the tour, monthly expenses and
 // a file shared into the app. Loaded as a module by index.html; sync.js loads after it.
+import {tr} from './lang.js';
 import {S, TOUR} from './state.js';
 import {renderAccount} from './ui/account.js';
 import {runRepeats} from './ui/expenses.js';
@@ -7,20 +8,24 @@ import {showErr, toast} from './ui/feedback.js';
 import {later} from './ui/later.js';
 import {route} from './ui/router.js';
 import {handle, renderAll, sig} from './ui/split.js';
+import {translatePage} from './ui/translate.js';
 import {$} from './util.js';
+
+// the page's own text in the chosen language, before anything is drawn
+translatePage();
 
 // ---------- offline install ----------
 const off=$('#off');
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
-  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{off.textContent='Saved for offline use: works with no internet.'}).catch(()=>{off.textContent='Offline saving isn\'t available in this browser.'});
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{off.textContent=tr('Saved for offline use: works with no internet.')}).catch(()=>{off.textContent=tr('Offline saving isn\'t available in this browser.')});
   // A new version finished downloading. Everything is saved as you go, so switch to it straight away
   // unless something is in progress (a form open, a receipt being read); then offer a button.
   navigator.serviceWorker.addEventListener('message',e=>{if(e.data!=='updated')return;
     const busy=document.querySelector('dialog[open]')||$('#busy').classList.contains('on');
     const last=+sessionStorage.getItem('rs-reloaded')||0;
     if(!busy&&Date.now()-last>30000){sessionStorage.setItem('rs-reloaded',Date.now());location.reload()}
-    else toast('A new version of the app is ready.',()=>location.reload(),'Reload')});
-}else off.textContent=location.protocol==='file:'?'Opened as a file, so some parts may not work. Open it from its web address to install it.':'';
+    else toast(tr('A new version of the app is ready.'),()=>location.reload(),tr('Reload'))});
+}else off.textContent=location.protocol==='file:'?tr('Opened as a file, so some parts may not work. Open it from its web address to install it.'):'';
 
 // a receipt saved before receipts could be told apart: take it as it is now
 if(S.receipt.savedId&&!S.receipt.base)S.receipt.base=sig();
@@ -38,4 +43,4 @@ runRepeats();
   history.replaceState(null,'',location.pathname+'#split');
   try{const c=await caches.open('receipt-splitter-shared'),ks=await c.keys(),files=[];
     for(const k of ks){const r=await c.match(k);if(!r)continue;files.push(new File([await r.blob()],decodeURIComponent(r.headers.get('x-name')||'receipt'),{type:r.headers.get('content-type')||''}));await c.delete(k)}
-    if(files.length)handle(files);else showErr('The shared file didn\'t come through. Try choosing it here instead.')}catch(e){}})();
+    if(files.length)handle(files);else showErr(tr('The shared file didn\'t come through. Try choosing it here instead.'))}catch(e){}})();

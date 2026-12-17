@@ -1,5 +1,6 @@
 // Signing in and sharing: the account menu, the welcome window, and window.RSApp for sync.js.
-import {balance, cleanEntry} from '../engines/ledger.js';
+import {balance, mergeEntries} from '../engines/ledger.js';
+import {LANG, setLang, tr} from '../lang.js';
 import {clearLedger, efmt, LG, live, lsave, nm, S, save, SYNC, synced} from '../state.js';
 import {balText, renderLedger, runRepeats} from './expenses.js';
 import {toast} from './feedback.js';
@@ -15,14 +16,14 @@ const signedIn=()=>!['off','signedout'].includes(SYNC.state)&&!!SYNC.who;
 const partner=()=>nm(SYNC.me==='b'?'a':'b');
 // how sync is doing, in a few words: [dot style, text]
 function syncLine(){const s=SYNC;
-  if(s.state==='off')return ['none','Saved on this device'];
-  if(s.state==='signedout')return ['none','Not signed in: expenses stay on this device'];
-  if(s.state==='loading')return ['busy','Connecting…'];
-  if(s.state==='needonline')return ['off','Connect to the internet once to finish setting up'];
-  if(s.state==='nohousehold')return ['off','Signed in, not sharing a list yet'];
-  if(!s.online)return ['off',s.pending?'Offline: your changes will sync when you\'re back online':'Offline: changes sync when you\'re back online'];
-  if(s.pending||s.fromCache)return ['busy','Syncing…'];
-  return ['',s.members<2?`Synced. ${partner()} hasn't joined yet`:'Synced with the shared list'];
+  if(s.state==='off')return ['none',tr('Saved on this device')];
+  if(s.state==='signedout')return ['none',tr('Not signed in: expenses stay on this device')];
+  if(s.state==='loading')return ['busy',tr('Connecting…')];
+  if(s.state==='needonline')return ['off',tr('Connect to the internet once to finish setting up')];
+  if(s.state==='nohousehold')return ['off',tr('Signed in, not sharing a list yet')];
+  if(!s.online)return ['off',s.pending?tr('Offline: your changes will sync when you\'re back online'):tr('Offline: changes sync when you\'re back online')];
+  if(s.pending||s.fromCache)return ['busy',tr('Syncing…')];
+  return ['',s.members<2?tr('Synced. {a} hasn\'t joined yet',{a:partner()}):tr('Synced with the shared list')];
 }
 function initials(){const s=SYNC,n=synced()&&s.me?nm(s.me):s.display||s.who||'';
   return n.split(/[\s@._-]+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('')||'?'}
@@ -34,22 +35,23 @@ export function renderAccount(){
   const s=SYNC,[c,t]=syncLine(),inS=signedIn();
   $('#meI').innerHTML=$('#mAv').innerHTML=avatarHTML();
   const d=$('#meDot');d.hidden=!inS;d.className=c;
-  $('#me').setAttribute('aria-label',`Account and settings. ${t}`);
-  $('#mName').textContent=inS?(synced()&&s.me?nm(s.me):s.display||s.who):'Not signed in';
-  $('#mMail').textContent=inS?s.who:s.state==='off'?'Expenses are kept on this device':'Sign in to share expenses with your partner';
+  $('#me').setAttribute('aria-label',`${tr('Account and settings')}. ${t}`);
+  $('#mName').textContent=inS?(synced()&&s.me?nm(s.me):s.display||s.who):tr('Not signed in');
+  $('#mMail').textContent=inS?s.who:s.state==='off'?tr('Expenses are kept on this device'):tr('Sign in to share expenses with your partner');
   $('#mStat').innerHTML=`<span class="dot ${c}"></span><span>${esc(t)}</span>`;
-  $('#mActs').innerHTML=s.state==='signedout'?'<button type="button" class="btn acc" data-act="onb">Sign in</button>'
-    :s.state==='nohousehold'||s.state==='needonline'?'<button type="button" class="btn acc" data-act="onb">Finish setting up sharing</button>'
-    :synced()&&s.members<2?`<button type="button" class="btn acc" data-act="onb">Invite ${esc(partner())}</button>`:'';
+  $('#mActs').innerHTML=s.state==='signedout'?`<button type="button" class="btn acc" data-act="onb">${tr('Sign in')}</button>`
+    :s.state==='nohousehold'||s.state==='needonline'?`<button type="button" class="btn acc" data-act="onb">${tr('Finish setting up sharing')}</button>`
+    :synced()&&s.members<2?`<button type="button" class="btn acc" data-act="onb">${esc(tr('Invite {a}',{a:partner()}))}</button>`:'';
   $('#mOut').hidden=!inS;
-  $('#naL').textContent=synced()&&s.me?(s.me==='a'?'You':'Your partner'):'First person';
-  $('#nbL').textContent=synced()&&s.me?(s.me==='b'?'You':'Your partner'):'Second person';
-  $('#mPeople').textContent=synced()?'Shared with your partner: a name changed here changes on both phones.':'The two people splitting, as shown everywhere in the app.';
-  const TH=window.RSTheme;$('#mTheme').textContent=TH.state.id==='custom'?'Your own colours':TH.theme(TH.state).name;
+  $('#naL').textContent=tr(synced()&&s.me?(s.me==='a'?'You':'Your partner'):'First person');
+  $('#nbL').textContent=tr(synced()&&s.me?(s.me==='b'?'You':'Your partner'):'Second person');
+  $('#mPeople').textContent=synced()?tr('Shared with your partner: a name changed here changes on both phones.'):tr('The two people splitting, as shown everywhere in the app.');
+  const TH=window.RSTheme;$('#mTheme').textContent=tr(TH.state.id==='custom'?'Your own colours':TH.theme(TH.state).name);
+  for(const b of document.querySelectorAll('#langSeg [data-l]'))b.setAttribute('aria-pressed',b.dataset.l===LANG);
   // a reminder on the home and expenses pages until sharing is set up
-  const ban=s.state==='signedout'?['Share expenses with your partner','Sign in and you both see the same list, updated live. It keeps working without internet.','Sign in']
-    :s.state==='nohousehold'?['Finish setting up sharing','Start a shared list, or join your partner\'s with their invite.','Continue']
-    :synced()&&s.members<2?[`Invite ${partner()}`,'Send the invite link so you both see the same list.','Invite']:null;
+  const ban=s.state==='signedout'?[tr('Share expenses with your partner'),tr('Sign in and you both see the same list, updated live. It keeps working without internet.'),tr('Sign in')]
+    :s.state==='nohousehold'?[tr('Finish setting up sharing'),tr('Start a shared list, or join your partner\'s with their invite.'),tr('Continue')]
+    :synced()&&s.members<2?[tr('Invite {a}',{a:partner()}),tr('Send the invite link so you both see the same list.'),tr('Invite')]:null;
   for(const id of ['#hBan','#lBan']){const el=$(id);el.hidden=!ban;el.innerHTML=ban?`<div><b>${esc(ban[0])}</b><span>${esc(ban[1])}</span></div><button type="button" class="btn acc" data-act="onb">${esc(ban[2])}</button>`:''}
   if(onbDlg.open)renderOnb();
 }
@@ -59,40 +61,40 @@ const onbDlg=$('#onb'),menuDlg=$('#menu');
 function openOnb(){onbKey='';renderOnb();if(!onbDlg.open)onbDlg.showModal()}
 function onbHTML(){
   const s=SYNC,err=s.error?`<p class="err" role="alert">${esc(s.error)}</p>`:'',note=s.note?`<p>${esc(s.note)}</p>`:'';
-  const steps=n=>`<div class="steps" aria-label="Step ${n} of 3">${[1,2,3].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}</div>`;
-  const later=t=>`<div class="onfoot"><button type="button" class="link" data-act="later">${t}</button></div>`;
+  const steps=n=>`<div class="steps" aria-label="${tr('Step {n} of 3',{n})}">${[1,2,3].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}</div>`;
+  const later=t=>`<div class="onfoot"><button type="button" class="link" data-act="later">${tr(t)}</button></div>`;
   // someone opening an invite: who sent it, and one button to join
   let iv=null;try{iv=s.invite&&JSON.parse(localStorage.getItem('receipt-splitter-invite-names')||'null')}catch(e){}
   const from=iv&&iv[iv.i],to=iv&&iv[iv.i==='a'?'b':'a'];
   if(s.state==='signedout')return `${steps(1)}<span class="logo" aria-hidden="true">R</span>
-    <h2 id="onbH">${s.invite?(from?`${esc(from)} invited you${to?`, ${esc(to)}`:''}`:'Your partner invited you'):'Welcome to Receipt splitter'}</h2>
-    <p>${s.invite?`Join ${from?esc(from)+'\'s':'your'} shared list of expenses: you'll both see the same list, updated live, and it keeps working without internet.`:'Split receipts item by item and keep one list of shared expenses with your partner. Sign in so you both see the same list, updated live. Without internet everything keeps working and syncs later.'}</p>${err}${note}
-    <div class="row"><button type="button" class="btn acc gbtn" data-act="google">${GLOGO}Continue with Google</button></div>
-    <details><summary>Use email and password instead</summary>
-      <div class="row"><input data-k="em" type="email" autocomplete="username" placeholder="Email" aria-label="Email"></div>
-      <div class="row"><input data-k="pw" type="password" autocomplete="current-password" placeholder="Password, 6+ characters" aria-label="Password"></div>
-      <div class="row"><button type="button" class="ghost" data-act="in">Sign in</button><button type="button" class="ghost" data-act="up">Create account</button></div>
-      <button type="button" class="link" data-act="reset">Forgot password?</button></details>
+    <h2 id="onbH">${esc(s.invite?(from?(to?tr('{a} invited you, {b}',{a:from,b:to}):tr('{a} invited you',{a:from})):tr('Your partner invited you')):tr('Welcome to Receipt splitter'))}</h2>
+    <p>${esc(s.invite?(from?tr('Join {a}\'s shared list of expenses: you\'ll both see the same list, updated live, and it keeps working without internet.',{a:from}):tr('Join your shared list of expenses: you\'ll both see the same list, updated live, and it keeps working without internet.')):tr('Split receipts item by item and keep one list of shared expenses with your partner. Sign in so you both see the same list, updated live. Without internet everything keeps working and syncs later.'))}</p>${err}${note}
+    <div class="row"><button type="button" class="btn acc gbtn" data-act="google">${GLOGO}${tr('Continue with Google')}</button></div>
+    <details><summary>${tr('Use email and password instead')}</summary>
+      <div class="row"><input data-k="em" type="email" autocomplete="username" placeholder="${tr('Email')}" aria-label="${tr('Email')}"></div>
+      <div class="row"><input data-k="pw" type="password" autocomplete="current-password" placeholder="${tr('Password, 6+ characters')}" aria-label="${tr('Password')}"></div>
+      <div class="row"><button type="button" class="ghost" data-act="in">${tr('Sign in')}</button><button type="button" class="ghost" data-act="up">${tr('Create account')}</button></div>
+      <button type="button" class="link" data-act="reset">${tr('Forgot password?')}</button></details>
     ${later(s.invite?'Not now':'Continue without signing in')}`;
-  if(s.state==='loading'||s.state==='off')return `${steps(1)}<h2 id="onbH">Connecting…</h2><p>One moment.</p>${later('Close')}`;
-  if(s.state==='needonline')return `${steps(1)}<h2 id="onbH">Almost there</h2><p>Connect to the internet once to finish setting up. Everything keeps working on this device meanwhile.</p>${later('Close')}`;
+  if(s.state==='loading'||s.state==='off')return `${steps(1)}<h2 id="onbH">${tr('Connecting…')}</h2><p>${tr('One moment.')}</p>${later('Close')}`;
+  if(s.state==='needonline')return `${steps(1)}<h2 id="onbH">${tr('Almost there')}</h2><p>${tr('Connect to the internet once to finish setting up. Everything keeps working on this device meanwhile.')}</p>${later('Close')}`;
   if(s.state==='nohousehold'){const dn=S.names.a==='Me'&&S.names.b==='Partner';
-    return `${steps(2)}<h2 id="onbH">Your shared list</h2><p>Signed in as <b>${esc(s.who)}</b>.</p>${err}
-    <p><b>Starting it?</b> Enter both names, yours first.</p>
-    <div class="row"><input data-k="na" maxlength="20" placeholder="Your name" aria-label="Your name" value="${dn?'':esc(S.names.a)}"><input data-k="nb" maxlength="20" placeholder="Partner's name" aria-label="Partner's name" value="${dn?'':esc(S.names.b)}"></div>
-    <div class="row"><button type="button" class="btn acc" data-act="create">Start a shared list</button></div>
-    <div class="or">or</div>
-    <p><b>Your partner already started one?</b> Paste the invite link or code they sent you.</p>
-    <div class="row"><input data-k="code" placeholder="Invite link or code" aria-label="Invite link or code" autocomplete="off"><button type="button" class="ghost" data-act="join">Join</button></div>
+    return `${steps(2)}<h2 id="onbH">${tr('Your shared list')}</h2><p>${tr('Signed in as <b>{a}</b>.',{a:esc(s.who)})}</p>${err}
+    <p>${tr('<b>Starting it?</b> Enter both names, yours first.')}</p>
+    <div class="row"><input data-k="na" maxlength="20" placeholder="${tr('Your name')}" aria-label="${tr('Your name')}" value="${dn?'':esc(S.names.a)}"><input data-k="nb" maxlength="20" placeholder="${tr('Partner\'s name')}" aria-label="${tr('Partner\'s name')}" value="${dn?'':esc(S.names.b)}"></div>
+    <div class="row"><button type="button" class="btn acc" data-act="create">${tr('Start a shared list')}</button></div>
+    <div class="or">${tr('or')}</div>
+    <p>${tr('<b>Your partner already started one?</b> Paste the invite link or code they sent you.')}</p>
+    <div class="row"><input data-k="code" placeholder="${tr('Invite link or code')}" aria-label="${tr('Invite link or code')}" autocomplete="off"><button type="button" class="ghost" data-act="join">${tr('Join')}</button></div>
     ${later('Later')}`}
-  if(s.members<2)return `${steps(3)}<h2 id="onbH">Invite ${esc(partner())}</h2>
-    <p>Send this link. Opening it and signing in joins your list; after that, nobody else can.</p>${err}
+  if(s.members<2)return `${steps(3)}<h2 id="onbH">${esc(tr('Invite {a}',{a:partner()}))}</h2>
+    <p>${tr('Send this link. Opening it and signing in joins your list; after that, nobody else can.')}</p>${err}
     <div class="row"><span class="code">${esc(RSSync.inviteLink())}</span></div>
-    <div class="row"><button type="button" class="btn acc" data-act="share">Share invite link</button></div>${later('Done')}`;
+    <div class="row"><button type="button" class="btn acc" data-act="share">${tr('Share invite link')}</button></div>${later('Done')}`;
   const B=balText(),n=live().length;
-  return `${steps(3)}<span class="logo" aria-hidden="true">✓</span><h2 id="onbH">You're all set</h2><p>You and ${esc(partner())} share one list now. Changes show up on both phones, and anything done offline syncs when you're back online.</p>
-    ${n?`<div class="onbal"><span>${B.settled?'Right now':esc(B.line)}</span><b class="${B.cred||''}">${B.settled?'All settled up':esc(efmt(B.abs))}</b><small>${n} expense${n===1?'':'s'} and payments in the list</small></div>`:''}
-    <div class="row"><button type="button" class="btn acc" data-act="later">Start using it</button></div>`;
+  return `${steps(3)}<span class="logo" aria-hidden="true">✓</span><h2 id="onbH">${tr('You\'re all set')}</h2><p>${esc(tr('You and {a} share one list now. Changes show up on both phones, and anything done offline syncs when you\'re back online.',{a:partner()}))}</p>
+    ${n?`<div class="onbal"><span>${B.settled?tr('Right now'):esc(B.line)}</span><b class="${B.cred||''}">${B.settled?tr('All settled up'):esc(efmt(B.abs))}</b><small>${esc(tr.n(n,'{n} entry in the list','{n} entries in the list'))}</small></div>`:''}
+    <div class="row"><button type="button" class="btn acc" data-act="later">${tr('Start using it')}</button></div>`;
 }
 function renderOnb(){
   const box=$('#onbB'),key=JSON.stringify([SYNC.state,SYNC.members,SYNC.error,SYNC.note,SYNC.who,SYNC.invite,live().length,balance(live())]);
@@ -110,15 +112,15 @@ async function act(e){const b=e.target.closest('[data-act]');if(!b)return;const 
   const box=$('#onbB'),val=k=>{const i=box.querySelector(`[data-k=${k}]`);return i?i.value.trim():''},fail=m=>window.RSApp.sync({...SYNC,error:m,note:''});
   if(a==='google')RSSync.google();
   else if(a==='in'||a==='up'||a==='reset'){const em=val('em'),pw=box.querySelector('[data-k=pw]').value;
-    if(!em)return fail('Enter your email.');if(a==='reset')return RSSync.reset(em);if(!pw)return fail('Enter a password.');
+    if(!em)return fail(tr('Enter your email.'));if(a==='reset')return RSSync.reset(em);if(!pw)return fail(tr('Enter a password.'));
     a==='in'?RSSync.emailIn(em,pw):RSSync.emailUp(em,pw)}
-  else if(a==='join'){if(!val('code'))return fail('Paste the invite link or code.');RSSync.join(val('code'))}
+  else if(a==='join'){if(!val('code'))return fail(tr('Paste the invite link or code.'));RSSync.join(val('code'))}
   else if(a==='create'){const A=val('na'),B=val('nb');
-    if(!A||!B)return fail('Enter both names first.');if(A.toLowerCase()===B.toLowerCase())return fail('Use two different names.');
+    if(!A||!B)return fail(tr('Enter both names first.'));if(A.toLowerCase()===B.toLowerCase())return fail(tr('Use two different names.'));
     window.RSApp.setNames({a:A,b:B});RSSync.create({a:A.slice(0,20),b:B.slice(0,20)})}
-  else if(a==='share'){const url=RSSync.inviteLink(),text=`Join our shared expenses in Receipt splitter: ${url}`;
-    try{if(matchMedia('(pointer:coarse)').matches&&navigator.share){await navigator.share({title:'Receipt splitter',text,url});return}}catch(err){if(err&&err.name==='AbortError')return}
-    try{await navigator.clipboard.writeText(url);toast('Invite link copied',false)}catch(err){toast('Copy the link shown above',false)}}
+  else if(a==='share'){const url=RSSync.inviteLink(),text=tr('Join our shared expenses in Receipt splitter: {url}',{url});
+    try{if(matchMedia('(pointer:coarse)').matches&&navigator.share){await navigator.share({title:tr('Receipt splitter'),text,url});return}}catch(err){if(err&&err.name==='AbortError')return}
+    try{await navigator.clipboard.writeText(url);toast(tr('Invite link copied'),false)}catch(err){toast(tr('Copy the link shown above'),false)}}
 }
 for(const id of ['#onb','#menu','#hBan','#lBan'])$(id).addEventListener('click',act);
 for(const d of [onbDlg,menuDlg])d.addEventListener('click',e=>{if(e.target===d)d.close()});
@@ -132,16 +134,19 @@ $('#expB').onclick=()=>later.backup().then(m=>m.exportBackup());
 $('#csvB').onclick=()=>later.backup().then(m=>m.exportCsv());
 $('#impB').onclick=()=>$('#impF').click();
 $('#impF').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)later.backup().then(m=>m.importBackup(f))};
+$('#langSeg').onclick=e=>{const b=e.target.closest('[data-l]');if(b&&b.dataset.l!==LANG)setLang(b.dataset.l)};
 $('#menuC').onclick=()=>menuDlg.close();
 $('#mOut').onclick=async()=>{
-  if(SYNC.pending&&!confirm('Some changes haven\'t reached the shared list yet, because there\'s no internet. If you sign out now they\'ll be lost. Sign out anyway?'))return;
+  if(SYNC.pending&&!confirm(tr('Some changes haven\'t reached the shared list yet, because there\'s no internet. If you sign out now they\'ll be lost. Sign out anyway?')))return;
   menuDlg.close();await RSSync.signOut();
   // the shared list stays online; this device's copy of it goes
-  clearLedger();lsave();renderLedger();renderTotals();toast('Signed out. The shared list is still there when you sign in again.',false)};
+  clearLedger();lsave();renderLedger();renderTotals();toast(tr('Signed out. The shared list is still there when you sign in again.'),false)};
 window.RSApp={
   sync(s){const prev=SYNC.state;for(const k of Object.keys(SYNC))delete SYNC[k];Object.assign(SYNC,s);renderAccount();renderLedger();if(s.state!==prev)maybeOnb();if(s.state==='on'&&!s.fromCache)runRepeats();
     if(s.state==='on'&&prev!=='on')setTimeout(tidyPics,4000)},     // pictures waiting to go up, and tidying
   toast:m=>toast(m,false),
+  // sync.js shows its messages in the app's language too
+  tr:(s,v)=>tr(s,v),
   names:()=>({...S.names}),
   // opened from an invite link: greet by name, and take the list's names unless this phone already has expenses
   invited(n){try{localStorage.setItem('receipt-splitter-invite-names',JSON.stringify(n))}catch(e){}
@@ -149,7 +154,7 @@ window.RSApp={
     renderAccount();if(onbDlg.open){onbKey='';renderOnb()}},
   setNames(n){if(!n||typeof n.a!=='string'||typeof n.b!=='string'||!n.a.trim()||!n.b.trim())return;
     const a=n.a.trim().slice(0,20),b=n.b.trim().slice(0,20);if(a===S.names.a&&b===S.names.b)return;
-    S.names={a,b};save();$('#na').value=a;$('#nb').value=b;renderAll();renderLedger();renderAccount()},
+    S.names={a,b};save();$('#na').value=nm('a');$('#nb').value=nm('b');renderAll();renderLedger();renderAccount()},
   // the list on this device belongs to one shared list; a different one replaces it rather than mixing
   attach(h){if(LG.hid&&LG.hid!==h)clearLedger();LG.hid=h;lsave()},
   entries:()=>LG.entries,
@@ -165,13 +170,9 @@ window.RSApp={
       S.paidBy=sw(S.paidBy);for(const i of S.receipt.items||[])i.who=sw(i.who);
       if(S.draft){S.draft.set.paidBy=sw(S.draft.set.paidBy);for(const i of S.draft.R.items)i.who=sw(i.who)}save()}
     lsave();if(names)this.setNames(names);
-    if(n)toast(`Added the ${n} entr${n===1?'y':'ies'} from this phone to the shared list`,false)},
+    if(n)toast(tr.n(n,'Added the {n} entry from this phone to the shared list','Added the {n} entries from this phone to the shared list'),false)},
   applyRemote(list){
-    const byId=new Map(LG.entries.map(x=>[x.id,x]));let ch=false;
-    for(const raw of list){const x=cleanEntry(raw);if(!x)continue;const cur=byId.get(x.id);
-      if(!cur){LG.entries.push(x);byId.set(x.id,x);ch=true}
-      else if(x.updated>(cur.updated||0)){for(const k of Object.keys(cur))delete cur[k];Object.assign(cur,x);ch=true}}
-    if(ch){lsave();renderLedger();renderTotals();if(onbDlg.open)renderOnb();runRepeats()}}
+    if(mergeEntries(LG.entries,list).changed.length){lsave();renderLedger();renderTotals();if(onbDlg.open)renderOnb();runRepeats()}}
 };
 
 // Offer to sign in once each time the app is opened (and always for an invite link), but never on
