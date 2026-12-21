@@ -115,7 +115,12 @@ module, a place on Home or More, tests and Portuguese, the way these are built.
   flat dark shade with little bright area; no paper photo or scan is) skips the paper steps: it is only enlarged,
   turned dark-on-light (`invert`) and made black and white. Light screenshots go the usual way (a clean scan looks
   the same). A screenshot's small amounts can lose their comma ("181 €"): `restoreCents` puts it back when the
-  receipt's other amounts have cents. Then Tesseract reads the photo prepared by `prepare()`:
+  receipt's other amounts have cents (on till receipts also before a tax letter: "249 A"), a 7 read as a slash
+  ("2,/9A") and a run-together quantity line ("2Xx3,79") are mended, and a price with a stray figure ("2,719 A")
+  keeps its three possible readings (`strayFigures`) so the receipt's arithmetic picks one (`useAlts`, `fixDigits`).
+  Tested on screenshots of all bench layouts in light and dark mode (bench levels `light`, `dark`): 72/72 on a
+  fresh set never tuned on (December 2026); paper photos and scans unchanged (scans 20/20, photos 18/20, phone 15/20).
+  Then Tesseract reads the photo prepared by `prepare()`:
   the paper cut out of the table, the tilt measured on a small black-and-white copy and the grey photo
   turned, the table blanked, light evened out, then black and white judged locally (Sauvola), with the
   pixel maths in `engines/image.js`. `READS` lists the ways of reading in order; the next is tried only

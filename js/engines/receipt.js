@@ -20,21 +20,48 @@ export const tidyLine=l=>l.replace(/^[|!¡“”"'*+—–;:,.\\/]+\s*(?=\S)/,''
   .replace(/(\p{L}[\p{L}\d.)]*)(?:\s+[^\s\p{L}\d€%()]{1,3})+\s*$/u,'$1');      // and after a name ("Bife de Frango '")
 // A screenshot's small amounts can lose their comma ("Service fee 181 €"): when the receipt's other amounts
 // all have their cents, a bare amount of three or four figures before € is put back as euros and cents.
+// (Also two other misreads of thin type, below.)
 export function restoreCents(text){
-  const L=String(text).split('\n'),cents=L.filter(l=>/\d[.,]\d{2}\s*(?:€|EUR)\s*$/.test(l)).length,bare=L.filter(l=>/(?:^|\s)-?\d{3,4}\s*€\s*$/.test(l)).length;
-  if(cents<3||bare>cents)return text;
-  return L.map(l=>l.replace(/(^|\s)([-−]?)(\d{1,2})(\d{2})\s*€\s*$/,(m,a,s,e,c)=>`${a}${s}${e},${c} €`)).join('\n');
+  // two misreads of a screenshot's thin type: a 7 read as a slash among the cents ("2,/9A" for 2,79), and a
+  // quantity line run together ("2Xx3,79" for 2 x 3,79)
+  let L=String(text).split('\n').map(l=>l.replace(/(\d[.,])\/(\d)/g,'$17$2').replace(/^(\d{1,2})\s*[xX×]{1,2}\s*(\d{1,4}[.,]\d{2})$/,'$1 x $2'));
+  const cents=L.filter(l=>/\d[.,]\d{2}\s*(?:€|EUR)\s*$/.test(l)).length,bare=L.filter(l=>/(?:^|\s)-?\d{3,4}\s*€\s*$/.test(l)).length;
+  if(cents>=3&&bare<=cents)L=L.map(l=>l.replace(/(^|\s)([-−]?)(\d{1,2})(\d{2})\s*€\s*$/,(m,a,s,e,c)=>`${a}${s}${e},${c} €`));
+  // the same on a till receipt whose prices end in a tax letter ("QUEIJO 249 A" for 2,49 A)
+  const taxed=L.filter(l=>/\d[.,]\d{2}\s?[A-EÀ]\s*$/.test(l)).length;
+  if(taxed>=2)L=L.map(l=>/\p{L}{3}/u.test(l)?l.replace(/(\s)(\d{1,2})(\d{2})(\s?[A-EÀ])\s*$/,'$1$2,$3$4'):l);
+  return L.join('\n');
+}
+// A price with a stray figure ("MANTEIGA 2,719 A" for 2,79): read with its first two decimals, and the three
+// ways it could be kept (dropping each figure) so the receipt's arithmetic can choose (see fixDigits).
+// Only on a till receipt's item line, which ends in a tax letter: never a weight or a bill's 0,001 €.
+export function strayFigures(text){
+  const alts=[];
+  const out=String(text).split('\n').map(l=>/total|pagar|troco|multibanco|visa|cart[ãa]o|numer[áa]rio|mb ?way/i.test(l)?l:l.replace(/(^|\s)(\d{1,3}),(\d)(\d)(\d)(\s?(?!EUR\b)[A-EÀ][A-Z€»*'.]{0,2})\s*$/,(m,a,i,d1,d2,d3,t)=>{
+    alts.push({at:l.slice(0,l.length-m.length).trim(),c:[...new Set([`${i}.${d1}${d2}`,`${i}.${d1}${d3}`,`${i}.${d2}${d3}`])].map(Number)});return `${a}${i},${d1}${d2}${t}`})).join('\n');
+  return {text:out,alts};
 }
 export function parseReceipt(text){
   text=restoreCents(String(text).split('\n').map(tidyLine).join('\n'));
   // a utility bill (electricity, gas, water, phone): its invoices' totals, when they add up to what is due
   const bill=parseBill(text);if(bill)return bill;
+  const sf=strayFigures(text);text=sf.text;
   let best=null,bs=-Infinity;
   const all=[];
-  for(const f of [parseShop,parseOnline,parseGeneric]){let R;try{R=f(text)}catch(e){continue}all.push(R);const s=rscore(R);if(s>bs){best=R;bs=s}}
+  for(const f of [parseShop,parseOnline,parseGeneric]){let R;try{R=f(text)}catch(e){continue}useAlts(R,sf.alts);all.push(R);const s=rscore(R);if(s>bs){best=R;bs=s}}
   if(!best)return parseShop(text);
   for(const o of all){if(!best.store&&o.store)best.store=o.store;if(!best.date&&o.date)best.date=o.date}   // what the winner missed
   return best;
+}
+// A price read with a stray figure: each reading keeps the other ways it could be read with its item, and takes
+// the one that makes it add up to its subtotal or total when exactly one does (else fixDigits looks again).
+function useAlts(R,alts){
+  if(!alts.length)return;
+  for(const a of alts){const at=norm(a.at);const it=R.items.find(i=>!i.alts&&at.includes(norm(i.label||i.name).trim()));if(it)it.alts=a.c}
+  const c=v=>Math.round(v*100),net=R.items.reduce((s,i)=>s+c(i.price-(i.discount||0)),0),adj=c(R.adjustments.filter(a=>a.on).reduce((s,a)=>s+a.amount,0));
+  const T=[R.subtotal,R.total!=null?R.total/1+adj/100:null].filter(t=>t!=null).map(c);if(!T.length||T.includes(net))return;
+  const hits=[];for(const it of R.items)for(const v of it.alts||[])if(T.includes(net-c(it.price)+c(v)))hits.push([it,v]);
+  if(hits.length===1){const [it,v]=hits[0];it.fixed=it.price;it.price=v}
 }
 // how good a reading looks: whether the items add up to the receipt's own subtotal or total, how clean
 // their names are, how many there are
@@ -70,13 +97,19 @@ function parseBill(text){
   const amt=s=>{const m=s.match(/(-?\d{1,4}(?:[.\s]\d{3})*,\d{2})\s*€|€\s*(-?\d{1,4}(?:[.\s]\d{3})*,\d{2})/);return m?pnum((m[1]||m[2]).replace(/[.\s](?=\d{3})/g,'')):null};
   // what is due: the amount on the line after "a pagar?", or on the same line
   let due=null;
-  for(let i=0;i<L.length&&due==null;i++)if(/(quanto tenho a pagar|total a pagar|valor a pagar|montante a pagar|a pagar\s*:)/i.test(L[i])){
+  for(let i=0;i<L.length&&due==null;i++)if(/(quanto tenho a pagar|total a pagar|valor a pagar|montante a pagar|a pagar\s*:|^a pagar\s*\??$)/i.test(L[i])){      // ("Quanto tenho" and "a pagar?" can be two lines)
     for(const l of [L[i],...L.slice(i+1,i+5)]){const a=amt(l);if(a!=null&&a>0&&/^[-\d\s.,€]+$/.test(l.replace(/^.*?(?=-?\d)/,'').trim())||a!=null&&a>0&&l===L[i]){due=a;break}}}
   // the invoices it is made of
   const inv=[];
-  L.forEach((l,i)=>{if(!/fatura\s*n\.?\s*[ºo°]?/i.test(l))return;const m=l.match(/\bvalor:?\s*(-?\d{1,4}(?:[.\s]\d{3})*,\d{2})\s*€/i);if(!m)return;
+  // (on a narrow page the invoice line wraps: its "Valor:" on the next line)
+  L.forEach((l,i)=>{if(!/fatura\s*n\.?\s*[ºo°]?/i.test(l))return;const V=/\bvalor:?\s*(-?\d{1,4}(?:[.\s]\d{3})*,\d{2})\s*[^\d\s€]{0,2}\s*€/i,nx=L[i+1]&&!/fatura\s*n/i.test(L[i+1])?L[i+1]:'';
+    const m=l.match(V)||nx.match(V)||(/\bvalor\b/i.test(l+' '+nx)?[null,null]:null);if(!m)return;      // "Valor: 3,0? €": known to be there, not what
     let name='';for(let k=i-1;k>=Math.max(0,i-3);k--){const c=L[k];if(/^\p{L}[\p{L} .,'’()-]{2,59}$/u.test(c)&&!/^\d|de \d/.test(c)){name=c;break}}
-    inv.push({name:name||'Fatura',amount:pnum(m[1].replace(/[.\s](?=\d{3})/g,''))})});
+    inv.push({name:name||'Fatura',amount:m[1]==null?null:pnum(m[1].replace(/[.\s](?=\d{3})/g,''))})});
+  // one invoice unreadable: it is what is due less the others
+  const lost=inv.filter(x=>x.amount==null);
+  if(lost.length===1&&due!=null){const rest=r2(inv.reduce((s,x)=>s+(x.amount||0),0)),v=r2(due-rest);if(v>0)lost[0].amount=v}
+  if(inv.some(x=>x.amount==null))inv.length=0;
   const sum=r2(inv.reduce((s,x)=>s+x.amount,0)),near=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)<.015;
   let items;
   if(inv.length&&(near(sum,due)||(due==null&&inv.length>1)))items=inv;
@@ -90,9 +123,10 @@ function parseBill(text){
 
 // ----- the general reader -----
 // an amount at the end of a line: 1.234,56  1,234.56  12,50 €  €12.50  -3,40  3,40-  $9.99  £4.00, maybe followed by a tax code
-// (A, (B), 23%); a photo may add a stray mark to the code ("C€", "À") or read % as X
+// (A, (B), 23%; a screenshot may set the letter right against it: "1,15A"); a photo may add a stray mark to the
+// code ("C€", "À") or read % as X
 const GCUR='(?:€|EUR|\\$|USD|£|GBP)';
-const GAMT=new RegExp(`(?<![\\d.,])((?:[-−–]\\s*)?${GCUR}?\\s*(?:[-−–]\\s*)?\\d{1,3}(?:[ .,\\u00a0\\u202f]\\d{3})*[.,]\\d{2}(?:\\s*${GCUR})?(?:\\s*[-−–])?)(?:\\s+(?:[A-ZÀ-Ý][€»*'.]{0,2}|\\([A-Z0-9]{1,2}\\)|\\d{1,2}(?:[.,]\\d{1,2})?\\s*[%X]))?\\s*$`);
+const GAMT=new RegExp(`(?<![\\d.,])((?:[-−–]\\s*)?${GCUR}?\\s*(?:[-−–]\\s*)?\\d{1,3}(?:[ .,\\u00a0\\u202f]\\d{3})*[.,]\\d{2}(?:\\s*${GCUR})?(?:\\s*[-−–])?)(?:\\s*[A-ZÀ-Ý][A-Z€»*'.]{0,2}|\\s+\\([A-Z0-9]{1,2}\\)|\\s+\\d{1,2}(?:[.,]\\d{1,2})?\\s*[%X])?\\s*$`);
 function gnum(s){const neg=/[-−–]/.test(s),t=s.replace(/[^\d.,]/g,''),k=Math.max(t.lastIndexOf(','),t.lastIndexOf('.'));
   const v=parseFloat(t.slice(0,k).replace(/[.,]/g,'')+'.'+t.slice(k+1));return isFinite(v)?r2(neg?-v:v):null}
 const G_SUB=/\b(s[uv][bs8]\s*-?\s*t[o0]tal|soma|net total|items? (?:sub)?total|total (?:dos|de) (?:artigos|itens|produtos)|total liquido|total sem iva|total s\/ ?iva|valor liquido)\b/;
@@ -224,7 +258,7 @@ function parseOnline(text){
   // a delivery app's order page (Bolt, Glovo): the restaurant's name is the line above "Delivered…" or "Order #…"
   if(!R.store){const k=L.findIndex(l=>/^(delivered|entregue|order\s*#|pedido\s*#|encomenda\s*#)/i.test(l));
     const c=k>0?L[k-1].replace(/^[^\p{L}]*(?:\p{L}{1,2}\s+(?=\p{Lu}))?/u,'').trim():'';if(/^\p{L}[\p{L}\d .&'’()-]{2,59}$/u.test(c)&&!/\d{1,2}:\d{2}/.test(c))R.store=c}
-  let phase='items';
+  let phase='items',check=null;
   for(const l of L){
     if(/^(payments?|pagamentos?|payment method|m[ée]todo de pagamento)\b|\b(online payment|pagamento online|card payment|paid (?:with|by)|pago (?:com|por))\b/i.test(l))break;   // how it was paid, not what
     const pm=l.match(OPRICE);if(!pm)continue;
@@ -232,12 +266,13 @@ function parseOnline(text){
     if(/^total\b/i.test(name)){if(R.total==null)R.total=Math.abs(amt);continue}
     // "Item total" sums the items; a "Subtotal" after it (with discounts and fees in) is only a check
     if(/^(items? (?:sub)?total|total (?:dos |de )?(?:artigos|itens|produtos))\b/i.test(name)){R.subtotal=Math.abs(amt);phase='after';continue}
-    if(/sub-?\s?total/i.test(name)){if(phase!=='after')R.subtotal=Math.abs(amt);phase='after';continue}
+    if(/sub-?\s?total/i.test(name)){if(phase!=='after')R.subtotal=Math.abs(amt);else check={amt:Math.abs(amt),n:R.adjustments.length};phase='after';continue}
     if(!name||!/\p{L}{2}/u.test(name))continue;           // a lone figure, like the savings badge
     if(phase==='after'){
       // after the item subtotal: fees add to the bill, discounts and promotions take off it
       if(!amt)continue;
-      if(amt<0)R.adjustments.push({label:name.slice(0,60),amount:r2(-amt),kind:'discount',on:true});
+      // a discount takes off whatever its sign (a photo can lose the minus)
+      if(amt<0||/\b(discount|desconto|promo|cup[ãa]o|voucher|oferta)\b/i.test(name))R.adjustments.push({label:name.slice(0,60),amount:r2(Math.abs(amt)),kind:'discount',on:true});
       else if(amt>0)R.adjustments.push({label:name.slice(0,60),amount:r2(-amt),kind:'fee',on:true});
       continue;
     }
@@ -246,6 +281,10 @@ function parseOnline(text){
     if(!q){const t=name.match(/^(.+?)\s+[x×]\s?(\d{1,2})$/i);if(t)q=[t[0],t[2],t[1]]}
     R.items.push({id:uid(),name:q?q[2]:name,label:(q?q[2]:name).slice(0,120),qty:q?+q[1]:1,price:r2(amt),discount:0,who:'s'});
   }
+  // the total unreadable ("22,/D€"): when the order's own check (a "Subtotal" after the item total, with the
+  // discounts and fees above it) agrees with what was read, the total is the items with all the extras
+  const sumA=l=>l.reduce((s,a)=>s+a.amount,0);
+  if(R.total==null&&check&&R.subtotal!=null&&Math.abs(R.subtotal-sumA(R.adjustments.slice(0,check.n))-check.amt)<.015)R.total=r2(R.subtotal-sumA(R.adjustments));
   return R;
 }
 function parseShop(text){
@@ -319,6 +358,12 @@ export function fixDigits(R){
   const sum=R.items.reduce((s,i)=>s+cents(i.price),0);
   if(!targets.length||targets.some(t=>sum===cents(t)))return;
   if(R.subtotal!=null&&cents(R.items.reduce((s,i)=>s+i.price-(i.discount||0),0))===cents(R.subtotal))return;     // adds up after savings
+  // a price read with a stray figure: the way of reading it that makes the receipt add up, when only one does
+  for(const t of targets){const hits=[];
+    for(const it of R.items)for(const a of it.alts||[])if(sum-cents(it.price)+cents(a)===cents(t))hits.push([it,a]);
+    if(hits.length===1){const [it,p]=hits[0];it.fixed=it.price;it.price=p;for(const i of R.items)delete i.alts;return}
+    if(hits.length)for(const [it] of hits)it.suspect=true}
+  for(const i of R.items)delete i.alts;
   for(const t of targets){
     const diff=sum-cents(t),hits=[];
     for(const it of R.items){

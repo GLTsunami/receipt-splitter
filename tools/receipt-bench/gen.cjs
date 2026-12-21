@@ -1,6 +1,8 @@
-// Makes Portuguese receipts in the layouts of real shops (invented data, with the AT QR code), renders them
-// and damages them like a photo of thermal paper (scan, photo, phone, hard). Writes <OUT>/<name>.jpg and
-// truth.json. usage: OUT=bench/syn LEVELS=scan,photo,phone,hard node gen.js <receipts per layout> [seed]
+// Makes Portuguese receipts in the layouts of real shops (invented data, with the AT QR code), a delivery
+// app's order and an electricity bill, renders them and damages them like a photo of thermal paper (scan,
+// photo, phone, hard), or shows them as a phone screenshot in light or dark mode (light, dark). Writes
+// <OUT>/<name>.jpg (.png for screenshots) and truth.json.
+// usage: OUT=bench/syn LEVELS=scan,photo,phone,hard,light,dark [KINDS=cont,bill] node gen.js <per layout> [seed]
 const {chromium}=require('playwright');const fs=require('fs');const QR=require('qrcode');
 const N=+(process.argv[2]||2);let seed=+(process.argv[3]||7);
 const rnd=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
@@ -19,7 +21,10 @@ const PHARM=[['BEN-U-RON 500MG 20 COMP',3.46],['BRUFEN 400MG 20 COMP',4.81],['IS
 const SHOP=[['Vestido Polka','VVES20-17100483',50.00],['Camisola Lã','VCAM21-2210331',39.90],['Calças Ganga Slim','VCAL19-1105882',45.00],['T-shirt Básica','VTSH22-3300147',12.99],['Casaco Malha','VCAS20-0071234',59.00]];
 const STORES={cont:['MDL Exemplo','MODELO CONT.HIPERM.,SA'],pingo:['Pingo Doce Exemplo','PINGO DOCE - DISTRIB. ALIMENTAR SA'],lidl:['Lidl Exemplo','LIDL & CIA'],merc:['MERCADONA EXEMPLO','IRMÃDONA SUPERMERCADOS, UNIP. LDA'],
  cafe:['Pastelaria Exemplo','Café Central do Exemplo, Lda'],pharm:['Farmácia Exemplo','Farmácia Exemplo, Lda'],fuel:['Posto Exemplo','Combustíveis Exemplo SA'],shop:['Cute Clothes, Lda','Rua de Santa Catarina'],
- talho:['TALHO EXEMPLO','TALHO CENTRAL EXEMPLO LDA'],inter:['Intermarché Exemplo','ITMI EXEMPLO SUPERMERCADOS, SA']};
+ talho:['TALHO EXEMPLO','TALHO CENTRAL EXEMPLO LDA'],inter:['Intermarché Exemplo','ITMI EXEMPLO SUPERMERCADOS, SA'],
+ deliv:['Sushi Exemplo','Bolt Food'],bill:['EDP','EDP Comercial - Comercialização de Energia, S.A.']};
+const DISHES=[['Large Grilled Salmon Poke Bowl',11.99],['Mini Mixed Box 3 (18 pieces)',14.95],['Hot Roll Salmão (8 peças)',7.50],['Gyoza de Frango (5 un)',5.90],['Hosomaki Pepino',4.20],['Combinado Família 40 peças',32.00],['Ramen de Porco',12.50],['Coca-Cola 33cl',1.90]];
+const EXTRAS=['without soya','with wasabi and ginger','No cheese','chopstick without elastic','extra spicy'];
 const RATE={A:6,B:13,C:23};
 function qrPayload(T,items){
   const by={6:0,13:0,23:0};for(const i of items)by[i.rate||23]+=i.price-(i.disc||0);
@@ -87,19 +92,45 @@ function make(kind,k){
     for(const [n,p] of [['Carne Porco Merces',6.98],['Hamburguer - Preparado de Carne',0.99],['Bife de Frango',8.98],['Entrecosto',5.49],['Costeleta Novilho',12.90],['Febras de Porco',6.49]].sort(()=>rnd()-.5).slice(0,int(2,4))){
       const w=p<2?int(2,6):r2(int(250,1200)/1000),line=r2(w*p);L.push([n,''],[`${p<2?w:pt3(w)}   ${pt(p)}   6%`,pt(line)]);items.push({name:n,price:line,rate:6})}
     total=r2(items.reduce((s,i)=>s+i.price,0));L.push([`Itens: ${items.length*2}`,''],{big:['Total',`${pt(total)} EUR`]});pay();vat();foot()}
+  else if(kind==='deliv'){L.push({big:[name,'']},['Delivered '+new Date(date+'T12:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}).replace(/ (\d{4})$/,', $1')+' '+time,''],['Order #'+pick(['OUKI5','KX3P2','ZT71Q','BB09M']),''],{rule:1});
+    const s=new Set();while(s.size<int(1,4))s.add(int(0,DISHES.length-1));
+    for(const i of s){const [n,p]=DISHES[i],q=rnd()<.25?2:1,line=r2(p*q);L.push([`${q} × ${n}`,`${pt(line)} €`]);for(let e=0;e<int(0,2);e++)L.push(['    '+pick(EXTRAS),'']);items.push({name:n,price:line,rate:13})}
+    const it=r2(items.reduce((s,i)=>s+i.price,0)),disc=rnd()<.6?r2(it*pick([.2,.3])):0,pack=pick([0.2,0.4,0]),serv=r2(int(80,250)/100),del=r2(int(99,299)/100),free=rnd()<.5;
+    L.push({rule:1},['Item total',`${pt(it)} €`]);if(disc)L.push(['Discount',`-${pt(disc)} €`]);if(pack)L.push(['Packaging fee',`${pt(pack)} €`]);
+    L.push(['Subtotal',`${pt(r2(it-disc+pack))} €`],['Service fee',`${pt(serv)} €`],['Delivery fee',`${pt(del)} €`]);if(free)L.push(['Delivery discount',`-${pt(del)} €`]);
+    total=r2(it-disc+pack+serv+(free?0:del));L.push({rule:1},{big:['Total',`${pt(total)} €`]},['Online payment',`${pt(total)} €`],['Delivery address',''],['Rua do Exemplo 1','']);
+    T.total=total;T.items=items.map(i=>({name:i.name,price:i.price,disc:0}));T.qr='';T.lines=L;return T}
+  else if(kind==='bill'){const months=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],[y,m,d]=date.split('-').map(Number),em=`${d} de ${months[m-1]} ${y}`;
+    const kwh=int(120,420),pr=0.1671,en=r2(kwh*pr*.8),days=int(28,31),pot=r2(days*.4347*.8),iva=r2(en*.06+pot*.23+.33*.23),elec=r2(en+pot+.07+.26+iva),cav=3.02;total=r2(elec+cav);
+    L.push({center:'EDP'},['C800000000000000',''],[`Documento emitido a: ${em}`,''],[`Período de faturação: 1 a ${d} de ${months[m-1]} ${y}`,''],['Quanto tenho a pagar?',''],{big:['',`${pt(total)} €`]},
+      ['Eletricidade  Gás Natural  Serviços',''],['Débito na minha conta a partir de:',''],['O que marca o meu contador',''],[`Vazio ${int(1000,9999)}  Ponta ${int(1000,9999)}`,''],{rule:1},
+      {center:'Eletricidade'},[`Fatura nº FT${y} K0000/${int(1e8,9e8)} De: ${em} Valor: ${pt(elec)} €`,''],['Descrição  Quantidade x Preço = Valor',''],
+      [`${kwh} kWh  0,1671 €  ${pt(r2(kwh*pr))} €`,`${pt(en)} €`],['20% (desconto)',''],[`Potência ${days} dias 0,4347 €`,`${pt(pot)} €`],
+      ['DGEG 1 mês 0,07 €','0,07 €'],[`IEC ${kwh} kWh 0,001 €`,'0,26 €'],['IVA','  '+pt(iva)+' €'],{rule:1},
+      {center:'Contribuição Audiovisual'},[`Fatura nº FT${y} K0000/${int(1e8,9e8)} De: ${em} Valor: 3,02 €`,''],['Contribuição Audiovisual 1 mês 2,85 €','2,85 €'],['IVA (2,85 €) 6 %','0,17 €'],{big:['Total','3,02 €']},
+      {center:'EDP Comercial - Comercialização de Energia, S.A.'});
+    T.store='EDP';T.total=total;T.items=[{name:'Eletricidade',price:elec,disc:0},{name:'Contribuição Audiovisual',price:cav,disc:0}];T.qr='';T.lines=L;return T}
   T.total=total;T.items=items.map(i=>({name:i.name,price:i.price,disc:i.disc||0}));T.qr=qrPayload(T,items);T.lines=L;return T;
 }
 (async()=>{
   const OUT=process.env.OUT||'bench/syn';fs.mkdirSync(OUT,{recursive:true});const b=await chromium.launch();const p=await b.newPage();const truth=[];
-  const kinds=Object.keys(STORES),fonts=['DejaVu Sans Mono','Liberation Mono','FreeMono','Courier 10 Pitch','JetBrains Mono'];
+  const kinds=process.env.KINDS?process.env.KINDS.split(','):Object.keys(STORES),fonts=['DejaVu Sans Mono','Liberation Mono','FreeMono','Courier 10 Pitch','JetBrains Mono'];
   for(const kind of kinds)for(let k=0;k<N;k++)for(const level of (process.env.LEVELS||'scan,photo,hard').split(',')){
     const T=make(kind,k),font=pick(fonts),name=`${kind}-${k}-${level}`;
-    const qr=await QR.toDataURL(T.qr,{errorCorrectionLevel:'M',margin:1,scale:4});
+    const qr=T.qr?await QR.toDataURL(T.qr,{errorCorrectionLevel:'M',margin:1,scale:4}):'';
     const rows=T.lines.map(l=>l.rule?'<div class="r">----------------------------------------</div>':l.qr?`<div class="c"><img src="${qr}" width="150"></div>`:l.center?`<div class="c">${l.center}</div>`:l.big?`<div class="l big"><span>${l.big[0]}</span><span>${l.big[1]}</span></div>`:`<div class="l"><span>${l[0]}</span><span>${l[1]}</span></div>`).join('');
     await p.setViewportSize({width:420,height:400});
-    await p.setContent(`<style>body{margin:0;background:#fff}#r{width:360px;padding:24px 22px;font:${pick([13,14,15])}px/${pick([1.25,1.35])} '${font}',monospace;color:#1a1a1a;background:#fdfdfb;white-space:pre}
+    // a screenshot: an app's or a PDF viewer's page on a phone, light or dark, in the phone's own font
+    const scr=level==='light'||level==='dark',dk=level==='dark',ui=pick(['DejaVu Sans','Liberation Sans','Noto Sans']);
+    await p.setContent(scr?`<style>body{margin:0;background:${dk?'#121212':'#fff'}}#r{width:380px;padding:22px 18px;font:${pick([14,15,16])}px/1.45 '${ui}',sans-serif;color:${dk?'#f1f1f1':'#151515'};background:${dk?pick(['#121212','#1b1b1d','#000']):'#fff'};white-space:pre-wrap}
+      .l{display:flex;justify-content:space-between;gap:10px}.c{text-align:center}.r{overflow:hidden;color:${dk?'#555':'#ccc'};height:1px;margin:6px 0}.big{font-size:1.3em;font-weight:700;margin:4px 0}img{background:#fff;padding:6px}</style><div id="r">${rows.replace(/-{40}/g,'')}</div>`
+    :`<style>body{margin:0;background:#fff}#r{width:360px;padding:24px 22px;font:${pick([13,14,15])}px/${pick([1.25,1.35])} '${font}',monospace;color:#1a1a1a;background:#fdfdfb;white-space:pre}
       .l{display:flex;justify-content:space-between;gap:8px}.c{text-align:center}.r{overflow:hidden;color:#444}.big{font-size:1.45em;font-weight:700;margin:4px 0}</style><div id="r">${rows}</div>`);
     const shot=await p.locator('#r').screenshot({type:'png'});
+    if(scr){// a phone screenshot: about 2.6 device pixels to a CSS pixel, nothing else done to it
+      const png=await p.evaluate(async b64=>{const img=new Image();img.src='data:image/png;base64,'+b64;await img.decode();const cv=document.createElement('canvas');cv.width=Math.round(img.width*2.6);cv.height=Math.round(img.height*2.6);
+        const c=cv.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(img,0,0,cv.width,cv.height);return cv.toDataURL('image/png').split(',')[1]},shot.toString('base64'));
+      fs.writeFileSync(`${OUT}/${name}.png`,Buffer.from(png,'base64'));truth.push({file:`${name}.png`,kind,level,store:T.store,date:T.date,total:T.total,items:T.items,qr:T.qr});process.stderr.write('.');continue}
     // the damage, drawn in a canvas: photo of paper on a table
     const out=await p.evaluate(async([b64,level,s])=>{let x=s;const R=()=>{x=(x*1103515245+12345)%2147483648;return x/2147483648};
       const img=new Image();img.src='data:image/png;base64,'+b64;await img.decode();

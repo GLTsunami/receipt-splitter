@@ -82,3 +82,25 @@ test('a shop receipt that names a phone company is still a shop receipt', ()=>{
   const R=parseReceipt('WORTEN\nCarregamento Vodafone 10,00 €\nCabo USB 9,99 €\nTotal a pagar 19,99 €');
   assert.equal(R.items.length,2);
 });
+test('a bill read from a narrow screenshot: the invoice line wrapped', ()=>{
+  const R=parseReceipt(EDP.replace('De: 30 de novembro 2026 Valor: 51,05 €','De: 30 de\nnovembro 2026 Valor: 51,05 €').replace('De: 30 de novembro 2026 Valor: 3,02 €','De: 30 de\nnovembro 2026 Valor: 3,02 €'));
+  assert.deepEqual(R.items.map(i=>[i.label,i.price]),[['Eletricidade',51.05],['Contribuição Audiovisual',3.02]]);
+});
+
+// A screenshot's misreads, repaired from the receipt's own arithmetic
+test('a till receipt read from a screenshot: a lost comma, a stray letter, a stray figure', async ()=>{
+  const {fixDigits}=await import('../js/engines/receipt.js');
+  const T='PINGO DOCE\nNATAS UHT MIMOSA 1,09 A\nQUEIJO FLAMENGO 249 A\nPASTA DENTES COLGATE 2,29 CT\nMANTEIGA C/SAL MIMOSA 250G 2,719 A\nACUCAR BRANCO 1KG 1,15A\nTOTAL 9,81\nVISA 9,81';
+  const R=parseReceipt(T);fixDigits(R);
+  assert.deepEqual(R.items.map(i=>i.price),[1.09,2.49,2.29,2.79,1.15]);assert.equal(R.total,9.81);
+  assert.equal(R.items[3].fixed,2.71);
+  // the stray figure is never taken from a total or a weight
+  assert.equal(parseReceipt('LOJA\nPao 1,00\nLeite 2,00\nQueijo 3,00\nTotal 6,000 EUR').items.length,3);
+});
+test('a bill whose one invoice amount is unreadable: what is due less the others', ()=>{
+  const R=parseReceipt(EDP.replace('Valor: 3,02 €','Valor: 3,0? €'));
+  assert.deepEqual(R.items.map(i=>[i.label,i.price]),[['Eletricidade',51.05],['Contribuição Audiovisual',3.02]]);
+});
+test('a 7 read as a slash, and a quantity line run together', ()=>{
+  assert.equal(restoreCents('MANTEIGA 2,/9A\n2Xx3,79\nData 05/12/2026'),'MANTEIGA 2,79A\n2 x 3,79\nData 05/12/2026');
+});
