@@ -44,3 +44,17 @@ test('the tilt of rows of text', ()=>{
     assert.ok(Math.abs(a+deg)<=.5,`${deg}°: found ${a}`);      // turning the picture by a straightens it
   }
 });
+
+test('a screenshot is told from a photo, and dark mode is turned round', async ()=>{
+  const {screenLook,invert}=await import('../js/engines/image.js');
+  // an app's dark background with some light text
+  const dark=new Float32Array(1000).fill(18);for(let i=0;i<150;i++)dark[i*6]=230;
+  assert.deepEqual([screenLook(dark).screen,screenLook(dark).dark],[true,true]);
+  // a light page
+  const light=new Float32Array(1000).fill(250);for(let i=0;i<200;i++)light[i*5]=30;
+  assert.deepEqual([screenLook(light).screen,screenLook(light).dark],[true,false]);
+  // a photo: light that changes across the paper, no shade taking up much of it
+  const photo=new Float32Array(1000).map((_,i)=>120+(i*7919%97)+(i%13));
+  assert.equal(screenLook(photo).screen,false);
+  assert.deepEqual([...invert(new Float32Array([0,255,100]))],[255,0,155]);
+});

@@ -95,7 +95,9 @@ module, a place on Home or More, tests and Portuguese, the way these are built.
   A fee is stored as a negative adjustment amount (it adds to the bill). `calc()` does the split.
 - **Reading receipts:** `parseReceipt(text)` runs three readers: `parseShop` (Continente-style till
   receipts), `parseOnline` (Uber Eats and other delivery or online orders), `parseGeneric` (any other
-  receipt or invoice, Portuguese and English). `rscore()` keeps the one whose items add up to the
+  receipt or invoice, Portuguese and English; delivery apps' order pages like Bolt Food: "Item total" is the items'
+  subtotal, a "Subtotal" after it is only a check, discounts and fees after it adjust the bill, the restaurant is the
+  line above "Delivered"/"Order #", reading stops at the payment line). `rscore()` keeps the one whose items add up to the
   receipt's own subtotal or total, with clean item names. When a receipt reads wrong, add a test case
   for it rather than special-casing one shop. `tidyLine` first removes the marks a photo leaves at
   line ends. Photos also go through `fixDigits`: the receipt's arithmetic settles a misread saving or
@@ -104,7 +106,11 @@ module, a place on Home or More, tests and Portuguese, the way these are built.
 - **Reading a photo** (`handle` in `ui/split.js`): the AT QR code first (`readQR` in `engines/files.js`:
   the phone's BarcodeDetector, else `vendor/jsQR.min.js`; `engines/atqr.js` reads it). It gives a
   certain total and date, and the receipt check says "Total confirmed by the receipt's QR code".
-  Receipts from before 2022 have no code. Then Tesseract reads the photo prepared by `prepare()`:
+  Receipts from before 2022 have no code. A dark-mode screenshot (`screenLook` in `engines/image.js`: mostly one
+  flat dark shade with little bright area; no paper photo or scan is) skips the paper steps: it is only enlarged,
+  turned dark-on-light (`invert`) and made black and white. Light screenshots go the usual way (a clean scan looks
+  the same). A screenshot's small amounts can lose their comma ("181 €"): `restoreCents` puts it back when the
+  receipt's other amounts have cents. Then Tesseract reads the photo prepared by `prepare()`:
   the paper cut out of the table, the tilt measured on a small black-and-white copy and the grey photo
   turned, the table blanked, light evened out, then black and white judged locally (Sauvola), with the
   pixel maths in `engines/image.js`. `READS` lists the ways of reading in order; the next is tried only

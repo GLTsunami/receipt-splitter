@@ -1,6 +1,6 @@
 // File engine: PDF text and page images (pdf.js), photo text (Tesseract) and the small receipt
 // picture. Libraries load from vendor/ the first time they are needed.
-import {flattenLight, maskOutside, paperBox, sauvola, skewAngle} from './image.js';
+import {flattenLight, invert, maskOutside, paperBox, sauvola, screenLook, skewAngle} from './image.js';
 import {PIC_MAX} from './pics.js';
 
 const V=p=>new URL('vendor/'+p,location.href).href;
@@ -44,7 +44,20 @@ const greyOf=cv=>{const d=cv.getContext('2d',{willReadFrequently:true}).getImage
 async function prepare(blob,o={}){
   const bm=await createImageBitmap(blob);
   // the paper, found on a small copy; then cut out at a size the recogniser reads best
-  const sw=300,sh=Math.max(1,Math.round(bm.height*sw/bm.width)),box=paperBox(greyOf(drawn(bm,sw,sh)),sw,sh),q=bm.width/sw;
+  const sw=300,sh=Math.max(1,Math.round(bm.height*sw/bm.width)),small=greyOf(drawn(bm,sw,sh)),look=screenLook(small);
+  // a dark-mode screenshot (a delivery app's order): no paper to cut out, no tilt, no uneven light; only made
+  // bigger, turned dark-on-light, and made black and white. (A light one goes the usual way: a clean scan looks
+  // the same, and that way reads both well.)
+  if(look.screen&&look.dark&&o.screen!==false){
+    let W=Math.round(bm.width*Math.min(3,Math.max(1,(o.sw||1800)/bm.width))),H=Math.round(bm.height*W/bm.width);
+    if(W*H>12e6){const f=Math.sqrt(12e6/(W*H));W=Math.round(W*f);H=Math.round(H*f)}
+    const cv=drawn(bm,W,H);bm.close&&bm.close();const g=invert(greyOf(cv));
+    if(o.sbin!==false)sauvola(g,W,H,o.sk??.15);
+    const c=cv.getContext('2d'),im=c.createImageData(W,H),d=im.data;
+    for(let j=0,i=0;j<g.length;j++,i+=4){d[i]=d[i+1]=d[i+2]=g[j];d[i+3]=255}c.putImageData(im,0,0);
+    return cv;
+  }
+  const box=paperBox(small,sw,sh),q=bm.width/sw;
   const [bx,by,bw,bh]=box?box.map(v=>v*q):[0,0,bm.width,bm.height];
   let k=Math.min(3,(o.w||1600)/bw),W=Math.round(bw*k),H=Math.round(bh*k);
   if(W*H>8e6){const f=Math.sqrt(8e6/(W*H));W=Math.round(W*f);H=Math.round(H*f)}      // a phone's memory

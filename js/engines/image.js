@@ -76,3 +76,16 @@ export function skewAngle(g,w,h,max=8,step=.5){
     if(sc>bs){bs=sc;best=r}}
   return best;
 }
+
+// A screenshot rather than a photo: most of it is one flat shade (an app's background), which a photo of
+// paper rarely is (its light changes across the page; a clean scan can be flat too). dark: light text on a
+// dark background (dark mode), to turn round before reading. g: a small grey copy.
+export function screenLook(g){
+  const h=new Uint32Array(256);let sum=0;for(const x of g){const v=x<0?0:x>255?255:Math.round(x);h[v]++;sum+=v}
+  let best=0,at=0;for(let i=0;i<256;i++){const s=h[i]+(i?h[i-1]:0)+(i<255?h[i+1]:0);if(s>best){best=s;at=i}}
+  const n=Math.max(1,g.length),flat=best/n;let bright=0;for(let i=160;i<256;i++)bright+=h[i];bright/=n;
+  // a receipt on a dark table is mostly bright paper; a dark-mode screen is mostly dark, with a little light text
+  return {screen:flat>=.3,dark:at<100&&sum/n<110&&bright<.25,flat,bright};
+}
+// light and dark swapped
+export function invert(g){for(let i=0;i<g.length;i++)g[i]=255-g[i];return g}

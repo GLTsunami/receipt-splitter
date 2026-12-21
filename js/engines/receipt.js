@@ -18,8 +18,15 @@ function clean(l){return l.replace(/(\d)\s*[,.]\s+(\d{2})(?!\d)/g,'$1,$2').repla
 export const tidyLine=l=>l.replace(/^[|!¡“”"'*+—–;:,.\\/]+\s*(?=\S)/,'')
   .replace(/(\d[.,]\d{2}(?:\s*(?:€|EUR|[A-ZÀ-Ý]|\([A-Z0-9]{1,2}\)|\d{1,2}\s*%))?)(?:\s+(?:[^\s\w€%()-]{1,3}|[a-zà-ÿ]|\d))+\s*$/,'$1')
   .replace(/(\p{L}[\p{L}\d.)]*)(?:\s+[^\s\p{L}\d€%()]{1,3})+\s*$/u,'$1');      // and after a name ("Bife de Frango '")
+// A screenshot's small amounts can lose their comma ("Service fee 181 €"): when the receipt's other amounts
+// all have their cents, a bare amount of three or four figures before € is put back as euros and cents.
+export function restoreCents(text){
+  const L=String(text).split('\n'),cents=L.filter(l=>/\d[.,]\d{2}\s*(?:€|EUR)\s*$/.test(l)).length,bare=L.filter(l=>/(?:^|\s)-?\d{3,4}\s*€\s*$/.test(l)).length;
+  if(cents<3||bare>cents)return text;
+  return L.map(l=>l.replace(/(^|\s)([-−]?)(\d{1,2})(\d{2})\s*€\s*$/,(m,a,s,e,c)=>`${a}${s}${e},${c} €`)).join('\n');
+}
 export function parseReceipt(text){
-  text=String(text).split('\n').map(tidyLine).join('\n');
+  text=restoreCents(String(text).split('\n').map(tidyLine).join('\n'));
   let best=null,bs=-Infinity;
   const all=[];
   for(const f of [parseShop,parseOnline,parseGeneric]){let R;try{R=f(text)}catch(e){continue}all.push(R);const s=rscore(R);if(s>bs){best=R;bs=s}}
@@ -52,7 +59,7 @@ const GCUR='(?:€|EUR|\\$|USD|£|GBP)';
 const GAMT=new RegExp(`(?<![\\d.,])((?:[-−–]\\s*)?${GCUR}?\\s*(?:[-−–]\\s*)?\\d{1,3}(?:[ .,\\u00a0\\u202f]\\d{3})*[.,]\\d{2}(?:\\s*${GCUR})?(?:\\s*[-−–])?)(?:\\s+(?:[A-ZÀ-Ý][€»*'.]{0,2}|\\([A-Z0-9]{1,2}\\)|\\d{1,2}(?:[.,]\\d{1,2})?\\s*[%X]))?\\s*$`);
 function gnum(s){const neg=/[-−–]/.test(s),t=s.replace(/[^\d.,]/g,''),k=Math.max(t.lastIndexOf(','),t.lastIndexOf('.'));
   const v=parseFloat(t.slice(0,k).replace(/[.,]/g,'')+'.'+t.slice(k+1));return isFinite(v)?r2(neg?-v:v):null}
-const G_SUB=/\b(s[uv][bs8]\s*-?\s*t[o0]tal|soma|net total|total (?:dos|de) (?:artigos|itens|produtos)|total liquido|total sem iva|total s\/ ?iva|valor liquido)\b/;
+const G_SUB=/\b(s[uv][bs8]\s*-?\s*t[o0]tal|soma|net total|items? (?:sub)?total|total (?:dos|de) (?:artigos|itens|produtos)|total liquido|total sem iva|total s\/ ?iva|valor liquido)\b/;
 const G_TOT=/\b(total|a pagar|amount due|balance due|to pay|importe|montante)\b/;
 const G_TAX=/\b(iva|vat|tax|taxes|imposto|incidencia|base tributavel|base de incidencia|tva|mwst)\b|^\d{1,2}(?:[.,]\d+)?\s*%/;
 const G_DISC=/\b(desconto|descontos|discount|promo|promocao|promotion|poupanca|poupou|savings?|oferta|cupao|cupom|coupon|voucher|benefit|beneficio|reducao|rebate|vantagem)\b/;
@@ -160,11 +167,11 @@ function parseGeneric(text){
   return R;
 }
 const MON={jan:1,feb:2,fev:2,mar:3,apr:4,abr:4,may:5,mai:5,jun:6,jul:7,aug:8,ago:8,sep:9,set:9,oct:10,out:10,nov:11,dec:12,dez:12};
-// "Dec 15, 2026", "15 Dec 2026", "15 de dezembro de 2026", "15/12/2026"
+// "Dec 15, 2026", "15 Dec 2026", "04 Aug, 2026", "15 de dezembro de 2026", "15/12/2026"
 function textDate(L){
   for(const l of L){let m=l.match(/\b([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})\b/);
     if(m&&MON[m[1].toLowerCase()])return `${m[3]}-${String(MON[m[1].toLowerCase()]).padStart(2,'0')}-${m[2].padStart(2,'0')}`;
-    m=l.match(/\b(\d{1,2})\.?\s+(?:de\s+)?([A-Za-z]{3})[a-zç]*\.?\s+(?:de\s+)?(20\d{2})\b/i);
+    m=l.match(/\b(\d{1,2})\.?\s+(?:de\s+)?([A-Za-z]{3})[a-zç]*\.?,?\s+(?:de\s+)?(20\d{2})\b/i);
     if(m&&MON[m[2].toLowerCase()])return `${m[3]}-${String(MON[m[2].toLowerCase()]).padStart(2,'0')}-${m[1].padStart(2,'0')}`;
     m=l.match(/\b(\d{2})[\/.-](\d{2})[\/.-](20\d{2})\b/);if(m)return `${m[3]}-${m[2]}-${m[1]}`;
     m=l.match(/\b(20\d{2})[\/.-](\d{2})[\/.-](\d{2})\b/);if(m&&+m[2]<=12)return `${m[1]}-${m[2]}-${m[3]}`}
@@ -178,13 +185,18 @@ function parseOnline(text){
   const R={store:'',date:textDate(L),currency:'EUR',subtotal:null,total:null,items:[],adjustments:[],raw:text.trim()};
   const sm=text.match(/receipt for\s+(.+?)\s*\.?\s*$/im)||text.match(/recibo\s+(?:de|do|da|para)\s+(?:a\s+|o\s+)?(?:sua\s+encomenda\s+(?:de|do|da|em)\s+)?(.+?)\s*\.?\s*$/im);
   R.store=(sm?sm[1]:/uber\s*eats/i.test(text)?'Uber Eats':'').slice(0,60);
+  // a delivery app's order page (Bolt, Glovo): the restaurant's name is the line above "Delivered…" or "Order #…"
+  if(!R.store){const k=L.findIndex(l=>/^(delivered|entregue|order\s*#|pedido\s*#|encomenda\s*#)/i.test(l));
+    const c=k>0?L[k-1].replace(/^[^\p{L}]*(?:\p{L}{1,2}\s+(?=\p{Lu}))?/u,'').trim():'';if(/^\p{L}[\p{L}\d .&'’()-]{2,59}$/u.test(c)&&!/\d{1,2}:\d{2}/.test(c))R.store=c}
   let phase='items';
   for(const l of L){
-    if(/^(payments?|pagamentos?|payment method|m[ée]todo de pagamento)\b/i.test(l))break;   // how it was paid, not what
+    if(/^(payments?|pagamentos?|payment method|m[ée]todo de pagamento)\b|\b(online payment|pagamento online|card payment|paid (?:with|by)|pago (?:com|por))\b/i.test(l))break;   // how it was paid, not what
     const pm=l.match(OPRICE);if(!pm)continue;
     const amt=oamt(pm),name=l.replace(OPRICE,'').trim();
     if(/^total\b/i.test(name)){if(R.total==null)R.total=Math.abs(amt);continue}
-    if(/sub-?\s?total/i.test(name)){R.subtotal=Math.abs(amt);phase='after';continue}
+    // "Item total" sums the items; a "Subtotal" after it (with discounts and fees in) is only a check
+    if(/^(items? (?:sub)?total|total (?:dos |de )?(?:artigos|itens|produtos))\b/i.test(name)){R.subtotal=Math.abs(amt);phase='after';continue}
+    if(/sub-?\s?total/i.test(name)){if(phase!=='after')R.subtotal=Math.abs(amt);phase='after';continue}
     if(!name||!/\p{L}{2}/u.test(name))continue;           // a lone figure, like the savings badge
     if(phase==='after'){
       // after the item subtotal: fees add to the bill, discounts and promotions take off it
