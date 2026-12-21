@@ -93,6 +93,11 @@ module, a place on Home or More, tests and Portuguese, the way these are built.
 - **Receipt model:** `{store, date, currency, subtotal, total, items:[{id,name,label,qty,price,discount,who:'a'|'b'|'s'}],
   adjustments:[{label,amount,kind:'discount'|'payment'|'fee',on}], raw, pic?, savedId?, sample?, none?}`.
   A fee is stored as a negative adjustment amount (it adds to the bill). `calc()` does the split.
+- **Utility bills** (`parseBill`, tried first by `parseReceipt`): a text with utility words (eletricidade, kWh,
+  leituras, período de faturação...) is read as a bill: what is due ("Quanto tenho a pagar?", "Total a pagar") made of
+  its invoices ("Fatura nº … Valor: 51,05 €", each named by the line above, e.g. Eletricidade, Contribuição Audiovisual),
+  used only when they add up to what is due (else one line with what is due). The store is the company (EDP, Galp...).
+  Meter readings and tariff lines are never items. A shop receipt that only names a company isn't a bill.
 - **Reading receipts:** `parseReceipt(text)` runs three readers: `parseShop` (Continente-style till
   receipts), `parseOnline` (Uber Eats and other delivery or online orders), `parseGeneric` (any other
   receipt or invoice, Portuguese and English; delivery apps' order pages like Bolt Food: "Item total" is the items'

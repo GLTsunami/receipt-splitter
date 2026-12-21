@@ -27,6 +27,8 @@ export function restoreCents(text){
 }
 export function parseReceipt(text){
   text=restoreCents(String(text).split('\n').map(tidyLine).join('\n'));
+  // a utility bill (electricity, gas, water, phone): its invoices' totals, when they add up to what is due
+  const bill=parseBill(text);if(bill)return bill;
   let best=null,bs=-Infinity;
   const all=[];
   for(const f of [parseShop,parseOnline,parseGeneric]){let R;try{R=f(text)}catch(e){continue}all.push(R);const s=rscore(R);if(s>bs){best=R;bs=s}}
@@ -50,6 +52,40 @@ function rscore(R){
   const good=R.items.filter(i=>{const l=String(i.label||'');return !/\d[.,]\d{2}|€|%|^\d+\s*[x×]\s|\s[x×]\s?\d+$/i.test(l)&&/\p{L}{3}/u.test(l.replace(/\b(kg|un|x)\b/gi,''))}).length;
   s+=8*good/R.items.length;
   return s;
+}
+
+// ----- utility bills -----
+// A Portuguese utility bill (EDP, Galp, Endesa, Goldenergy, Iberdrola, water, MEO, NOS, Vodafone...) isn't a list of
+// things bought: its pages are meter readings, tariffs and taxes. What matters is what is due ("Quanto tenho a
+// pagar?", "Total a pagar", "Valor a pagar"), and the invoices it is made of ("Eletricidade · Fatura nº … Valor:
+// 51,05 €", "Contribuição Audiovisual · … Valor: 3,02 €"), named by the line above each. Read as a bill only when
+// those invoices add up to what is due (or, with one invoice or none, when the bill says what is due).
+const BILL_CO=[['EDP',/\bedp\b/i],['Galp',/\bgalp\b/i],['Endesa',/\bendesa\b/i],['Goldenergy',/goldenergy/i],['Iberdrola',/iberdrola/i],['Repsol',/\brepsol\b/i],
+  ['SU Eletricidade',/su eletricidade/i],['Plenitude',/plenitude/i],['EPAL',/\bepal\b/i],['MEO',/\bmeo\b/i],['NOS',/\bNOS\b/],['Vodafone',/vodafone/i],['DIGI',/\bdigi\b/i]];
+function parseBill(text){
+  const L=text.split(/\r?\n/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const co=BILL_CO.find(([,re])=>re.test(text));
+  const utility=/\b(eletricidade|electricidade|g[áa]s natural|kwh|m3|leituras?|contador|pot[êe]ncia contratada|tarif[áa]rio|mensalidade|per[íi]odo de fatura[çc][ãa]o)\b/i.test(text);
+  if(!utility)return null;          // a shop receipt that names a brand (a Vodafone top-up) isn't a bill
+  const amt=s=>{const m=s.match(/(-?\d{1,4}(?:[.\s]\d{3})*,\d{2})\s*€|€\s*(-?\d{1,4}(?:[.\s]\d{3})*,\d{2})/);return m?pnum((m[1]||m[2]).replace(/[.\s](?=\d{3})/g,'')):null};
+  // what is due: the amount on the line after "a pagar?", or on the same line
+  let due=null;
+  for(let i=0;i<L.length&&due==null;i++)if(/(quanto tenho a pagar|total a pagar|valor a pagar|montante a pagar|a pagar\s*:)/i.test(L[i])){
+    for(const l of [L[i],...L.slice(i+1,i+5)]){const a=amt(l);if(a!=null&&a>0&&/^[-\d\s.,€]+$/.test(l.replace(/^.*?(?=-?\d)/,'').trim())||a!=null&&a>0&&l===L[i]){due=a;break}}}
+  // the invoices it is made of
+  const inv=[];
+  L.forEach((l,i)=>{if(!/fatura\s*n\.?\s*[ºo°]?/i.test(l))return;const m=l.match(/\bvalor:?\s*(-?\d{1,4}(?:[.\s]\d{3})*,\d{2})\s*€/i);if(!m)return;
+    let name='';for(let k=i-1;k>=Math.max(0,i-3);k--){const c=L[k];if(/^\p{L}[\p{L} .,'’()-]{2,59}$/u.test(c)&&!/^\d|de \d/.test(c)){name=c;break}}
+    inv.push({name:name||'Fatura',amount:pnum(m[1].replace(/[.\s](?=\d{3})/g,''))})});
+  const sum=r2(inv.reduce((s,x)=>s+x.amount,0)),near=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)<.015;
+  let items;
+  if(inv.length&&(near(sum,due)||(due==null&&inv.length>1)))items=inv;
+  else if(due!=null&&inv.length<=1)items=[{name:inv.length?inv[0].name:co?co[0]:'Fatura',amount:due}];
+  else return null;
+  const total=due!=null?due:sum;
+  const R={store:co?co[0]:'',date:textDate(L.filter(l=>/emitid|data|de: \d|^\d{1,2} de /i.test(l)).concat(L)),currency:'EUR',subtotal:total,total,
+    items:items.map(x=>({id:uid(),name:x.name,label:x.name.slice(0,120),qty:1,price:r2(x.amount),discount:0,who:'s'})),adjustments:[],raw:text.trim(),bill:true};
+  return R;
 }
 
 // ----- the general reader -----
