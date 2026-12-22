@@ -65,6 +65,7 @@
 <link rel="modulepreload" href="js/ui/gcal.js">
 <link rel="modulepreload" href="js/engines/gcal.js">
 <link rel="modulepreload" href="js/ui/hub.js">
+<link rel="modulepreload" href="js/ui/itempic.js">
 <link rel="modulepreload" href="js/ui/meals.js">
 <link rel="modulepreload" href="js/ui/more.js">
 <link rel="modulepreload" href="js/ui/reminders.js">
@@ -519,6 +520,14 @@
     <div id="fRes"></div>
   </div>
 </dialog>
+<dialog id="itp" class="sheet itpd" aria-labelledby="itpH">
+  <div class="th">
+    <div class="thhead"><h2 id="itpH">Item</h2><button class="x" type="button" id="itpC" aria-label="Close">×</button></div>
+    <img id="itpI" class="itpi" alt="">
+    <div class="thfoot edfoot"><button type="button" class="ghost" id="itpX">Remove picture</button><button type="button" class="btn" id="itpR">Replace</button></div>
+  </div>
+</dialog>
+<input id="itpF" type="file" accept="image/*" hidden>
 <div id="toast" role="status"><span id="toastT"></span><button id="toastU" type="button">Undo</button></div>
 
 <script type="module" src="js/main.js"></script>

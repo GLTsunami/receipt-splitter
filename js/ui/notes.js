@@ -7,6 +7,7 @@ import {nm, NOTES, notesNews, nsave, pushNote, SYNC, synced} from '../state.js';
 import {dragging, say, sortable} from './drag.js';
 import {aisleName, openAisle} from './aisles.js';
 import {openDraw} from './draw.js';
+import {openItemPic} from './itempic.js';
 import {newMark} from './expenses.js';
 import {toast} from './feedback.js';
 import {labelChips, labelFilter, openLabels, renderLabelChips} from './labels.js';
@@ -36,7 +37,7 @@ export const commitNote=n=>commit(n);
 // ----- the cards -----
 function notePreview(n){
   if(n.list){const {todo,done}=visibleItems(n),shown=todo.slice(0,8);
-    return `<ul class="nck">${shown.map(i=>`<li>${esc(i.text)}</li>`).join('')}</ul>${todo.length>shown.length?`<small>${esc(tr('and {n} more',{n:todo.length-shown.length}))}</small>`:''}${done.length?`<small>${esc(tr.n(done.length,'{n} ticked item','{n} ticked items'))}</small>`:''}${!todo.length&&!done.length?`<small>${tr('Empty list')}</small>`:''}`}
+    return `<ul class="nck">${shown.map(i=>`<li>${esc(i.text)}${i.pic?`<span class="nipic">${CAM}<span class="vh">${esc(tr(', with a picture'))}</span></span>`:''}</li>`).join('')}</ul>${todo.length>shown.length?`<small>${esc(tr('and {n} more',{n:todo.length-shown.length}))}</small>`:''}${done.length?`<small>${esc(tr.n(done.length,'{n} ticked item','{n} ticked items'))}</small>`:''}${!todo.length&&!done.length?`<small>${tr('Empty list')}</small>`:''}`}
   const lines=n.body.split('\n').filter(s=>s.trim()).slice(0,8);
   return lines.length?`<p class="nprev">${lines.map(esc).join('<br>')}</p>`:visibleMedia(n).length?'':`<small>${tr('Empty note')}</small>`;
 }
@@ -95,14 +96,18 @@ function ntFill(all){
     $('#ntAis').setAttribute('aria-pressed',!!n.aisles);$('#ntAis').hidden=!todo.length&&!n.aisles;
     $('#ntDoneW').hidden=!done.length;$('#ntDoneS').textContent=tr.n(done.length,'{n} ticked item','{n} ticked items');
   }
-  drawMedia(n);$('#ntLabels').innerHTML=labelChips(n);
+  drawMedia(n);fillMedia($('#ntL'));$('#ntLabels').innerHTML=labelChips(n);
   ntDlg.className='sheet ntdlg'+(n.color?' nc-'+n.color:'');
   $('#ntCol').innerHTML=COLORS.map(c=>`<button type="button" role="radio" class="ncsw${c?' nc-'+c:''}" data-c="${c}" aria-checked="${n.color===c}" title="${esc(tr(CNAME[c]))}"><span class="vh">${esc(tr(CNAME[c]))}</span></button>`).join('');
   const when=n.updated?new Date(n.updated).toLocaleString(LOC,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
   $('#ntFoot').textContent=isNew?'':n.by&&synced()?tr('Changed by {a}, {d}',{a:nm(n.by),d:when}):tr('Changed {d}',{d:when});
 }
 // a list's things to buy, aisle by aisle; each has a button saying its aisle, to move it to another
-const itemBody=i=>`<label class="ck"><input type="checkbox"${i.done?' checked':''}><span class="vh">${esc(i.done?tr('Untick {a}',{a:i.text}):tr('Tick {a}',{a:i.text}))}</span></label><input class="itx" value="${esc(i.text)}" aria-label="${esc(tr('Item'))}" maxlength="300" autocomplete="off" enterkeyhint="next"><button type="button" class="x" aria-label="${esc(tr('Remove {a}',{a:i.text}))}">×</button>`;
+// an item: its tick, its text, its picture (a camera to add one, or the picture itself) and remove
+const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const picBtn=i=>i.pic?`<button type="button" class="ipic has" data-pic="${esc(i.pic.id)}"><img data-media="${esc(i.pic.id)}" alt="" hidden>${CAM}<span class="vh">${esc(tr('Picture of {a}',{a:i.text}))}</span></button>`
+  :`<button type="button" class="ipic" title="${esc(tr('Add a picture'))}">${CAM}<span class="vh">${esc(tr('Add a picture to {a}',{a:i.text}))}</span></button>`;
+const itemBody=i=>`<label class="ck"><input type="checkbox"${i.done?' checked':''}><span class="vh">${esc(i.done?tr('Untick {a}',{a:i.text}):tr('Tick {a}',{a:i.text}))}</span></label><input class="itx" value="${esc(i.text)}" aria-label="${esc(tr('Item'))}" maxlength="300" autocomplete="off" enterkeyhint="next">${picBtn(i)}<button type="button" class="x" aria-label="${esc(tr('Remove {a}',{a:i.text}))}">×</button>`;
 function drawAisles(ul,list,amap){
   ul.innerHTML=byAisle(list,amap).map(g=>`<li class="agrp"><h3 class="aisleh">${esc(aisleName(g.aisle))}</h3><ul class="ntitems">${g.items.map(i=>`<li data-id="${esc(i.id)}"><button type="button" class="aib" data-a="${g.aisle}" aria-label="${esc(tr('Aisle for {a}: {b}',{a:i.text,b:aisleName(g.aisle)}))}" title="${esc(tr('Change aisle'))}">${AISLESVG}</button>${itemBody(i)}</li>`).join('')}</ul></li>`).join('');
 }
@@ -110,7 +115,7 @@ const AISLESVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 // a list's items; the one being typed in keeps its box (and the cursor in it)
 function drawItems(ul,list,editing,grip){
   const keep=editing&&ul.querySelector(`li[data-id="${CSS.escape(editing)}"]`);
-  const html=i=>`<li data-id="${esc(i.id)}">${grip?`<button type="button" class="grip" aria-label="${esc(tr('Move {a}',{a:i.text}))}" aria-describedby="ntMoveHint">${GRIP}</button>`:''}<label class="ck"><input type="checkbox"${i.done?' checked':''}><span class="vh">${esc(i.done?tr('Untick {a}',{a:i.text}):tr('Tick {a}',{a:i.text}))}</span></label><input class="itx" value="${esc(i.text)}" aria-label="${esc(tr('Item'))}" maxlength="300" autocomplete="off" enterkeyhint="next"><button type="button" class="x" aria-label="${esc(tr('Remove {a}',{a:i.text}))}">×</button></li>`;
+  const html=i=>`<li data-id="${esc(i.id)}"${i.pic?' class="hp"':''}>${grip?`<button type="button" class="grip" aria-label="${esc(tr('Move {a}',{a:i.text}))}" aria-describedby="ntMoveHint">${GRIP}</button>`:''}${itemBody(i)}</li>`;
   if(!keep){ul.innerHTML=list.map(html).join('');return}
   // rebuild around the item being edited
   const frag=document.createElement('template');frag.innerHTML=list.map(html).join('');
@@ -154,6 +159,19 @@ for(const ul of ['#ntTodo','#ntDone']){const el=$(ul);
     if(e.key==='Enter'){e.preventDefault();$('#ntAdd').focus()}
     else if(e.key==='Backspace'&&!e.target.value){e.preventDefault();const li=e.target.closest('li'),prev=li.previousElementSibling;change((n,t,b)=>removeItem(n,li.dataset.id,t,b));ntFill(false);(prev?prev.querySelector('.itx'):$('#ntAdd')).focus()}});
   el.addEventListener('click',e=>{const x=e.target.closest('.x');if(!x)return;const id=x.closest('li').dataset.id;change((n,t,b)=>removeItem(n,id,t,b));ntFill(false);$('#ntAdd').focus()})}
+
+// a picture on one item: the camera adds one (Android offers the camera or the gallery); the picture opens large,
+// to replace or remove
+let picFor=null;
+for(const ul of ['#ntTodo','#ntDone'])$(ul).addEventListener('click',async e=>{const b=e.target.closest('.ipic');if(!b)return;
+  const id=b.closest('li').dataset.id,it=(cur.items||[]).find(i=>i.id===id);if(!it)return;
+  if(!it.pic){picFor=id;$('#itpF').click();return}
+  const img=b.querySelector('img');let src=img&&img.src;if(!src){const bl=await mediaBlob(it.pic.id).catch(()=>null);if(!bl){$('#ntMsg').textContent=tr('That picture isn\'t on this phone yet. Try again with internet.');return}src=URL.createObjectURL(bl)}
+  openItemPic(src,it.text,{replace:()=>{picFor=id;$('#itpF').click()},remove:()=>{change((n,t,by)=>setItem(n,id,{pic:null},t,by));ntFill(false);$('#ntMsg').textContent=tr('Picture removed')}})});
+$('#itpF').onchange=async e=>{const f=e.target.files[0],id=picFor;e.target.value='';picFor=null;if(!f||!id)return;
+  $('#ntMsg').textContent=tr('Making the picture…');const m=await imageMedia(f);if(!m)return;$('#ntMsg').textContent='';
+  change((n,t,by)=>setItem(n,id,{pic:{id:m.id,w:m.w,h:m.h}},t,by));ntFill(false);
+  const b=document.querySelector(`#ntL li[data-id="${CSS.escape(id)}"] .ipic`);if(b)b.focus()};
 
 // moving a thing to another aisle: the list remembers it (for the two of you)
 $('#ntTodo').addEventListener('click',e=>{const b=e.target.closest('.aib');if(!b)return;const li=b.closest('li'),it=visibleItems(cur).todo.find(i=>i.id===li.dataset.id);if(!it)return;

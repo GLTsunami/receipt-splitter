@@ -964,3 +964,14 @@ dialog.drawdlg[open]{display:flex}
 .aislel{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
 .aisleb{min-height:44px;border:1px solid var(--line);border-radius:var(--r,8px);background:var(--bg);color:var(--ink);font:inherit;font-weight:600;text-align:left;padding:8px 12px;cursor:pointer}
 .aisleb[aria-pressed=true]{border-color:var(--ink);background:var(--card2)}
+
+/* a picture on one list item */
+.ipic{flex:none;width:36px;height:36px;display:grid;place-items:center;border:0;background:none;color:var(--mute2);border-radius:var(--r,8px);cursor:pointer;padding:0;overflow:hidden}
+.ipic>*{grid-area:1/1}
+.ipic svg{width:19px;height:19px}
+.ipic:hover,.ipic:focus-visible{background:var(--card2);color:var(--ink)}
+.ipic.has{width:40px;height:40px;border:1px solid var(--line)}
+.ipic.has img{width:100%;height:100%;object-fit:cover;position:relative;z-index:1}
+.ipic.has img:not([hidden])+svg{visibility:hidden}
+.nipic svg{width:14px;height:14px;vertical-align:-2px;margin-left:5px;color:var(--mute2)}
+.itpi{display:block;width:100%;max-height:65vh;object-fit:contain;margin-top:12px;border-radius:var(--r,8px);background:var(--card2)}

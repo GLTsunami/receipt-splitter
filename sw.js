@@ -1,6 +1,6 @@
 ﻿// Saves the whole app on the device so it works with no internet.
 // Bump VERSION whenever any file changes, so devices pick up the new copy.
-const VERSION = 'receipt-splitter-v42';
+const VERSION = 'receipt-splitter-v43';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'icons/split.png', 'icons/add.png', 'icons/list.png',
@@ -11,7 +11,7 @@ const FILES = [
   'js/ui/expenses.js', 'js/ui/feedback.js', 'js/ui/home.js', 'js/ui/later.js', 'js/ui/notes.js', 'js/ui/pictures.js',
   'js/ui/router.js', 'js/ui/split.js', 'js/ui/splitwise.js', 'js/ui/theme-picker.js',
   'js/ui/welcome.js', 'js/util.js',
-  'js/ui/hub.js', 'js/ui/event.js', 'js/ui/gcal.js', 'js/ui/prices.js', 'js/ui/aisles.js', 'js/ui/find.js', 'js/ui/calendar.js', 'js/ui/chores.js', 'js/ui/meals.js', 'js/ui/docs.js', 'js/ui/shopping.js', 'js/ui/more.js', 'js/ui/reminders.js',
+  'js/ui/hub.js', 'js/ui/event.js', 'js/ui/gcal.js', 'js/ui/prices.js', 'js/ui/aisles.js', 'js/ui/find.js', 'js/ui/itempic.js', 'js/ui/calendar.js', 'js/ui/chores.js', 'js/ui/meals.js', 'js/ui/docs.js', 'js/ui/shopping.js', 'js/ui/more.js', 'js/ui/reminders.js',
   'sync.js', 'firebase-config.js',
   'vendor/firebase/firebase-app.js', 'vendor/firebase/firebase-auth.js', 'vendor/firebase/firebase-firestore.js',
   'vendor/pdf.min.js', 'vendor/pdf.worker.min.js',

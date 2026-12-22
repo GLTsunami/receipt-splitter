@@ -908,4 +908,12 @@ export const PT={
 'Every receipt you add to the expenses remembers what each thing cost. Here you see how prices move, and which shop is cheapest.':'Cada talão que adicionas às despesas guarda quanto custou cada coisa. Aqui vês como os preços mudam e qual a loja mais barata.',
 'Sort by aisle':'Ordenar por corredor',
 'Which aisle?':'Que corredor?',
+'Picture of {a}':'Fotografia de {a}',
+', with a picture':', com fotografia',
+'Add a picture':'Adicionar fotografia',
+'Add a picture to {a}':'Adicionar fotografia a {a}',
+'That picture isn\'t on this phone yet. Try again with internet.':'Essa fotografia ainda não está neste telemóvel. Tenta outra vez com internet.',
+'Picture removed':'Fotografia removida',
+'Remove picture':'Remover fotografia',
+'Replace':'Substituir',
 };

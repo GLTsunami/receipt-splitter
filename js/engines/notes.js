@@ -79,12 +79,15 @@ export function addItem(n,text,now,by,after){
     return {id,text:s.slice(0,LIMITS.text),done:false,o:start+step*k,u:now}});
   return touch({...n,items:list.concat(added)},n,now,by);
 }
-// an item's text or done changed
+const cleanPic=p=>p&&typeof p==='object'&&typeof p.id==='string'&&/^[a-z0-9]{2,40}$/i.test(p.id)?{id:p.id,w:Math.max(0,Math.round(+p.w||0)),h:Math.max(0,Math.round(+p.h||0))}:null;
+// an item's text, done or picture changed
 export function setItem(n,id,changes,now,by){
   let hit=false;
   const list=items(n).map(i=>{if(i.id!==id)return i;const c={...i};
     if('text' in changes&&changes.text!==i.text){c.text=String(changes.text).slice(0,LIMITS.text);hit=true}
     if('done' in changes&&!!changes.done!==!!i.done){c.done=!!changes.done;hit=true}
+    // a picture of the item ({id,w,h}, the file kept like note pictures), or none
+    if('pic' in changes){const p=cleanPic(changes.pic);if(JSON.stringify(p)!==JSON.stringify(i.pic||null)){if(p)c.pic=p;else delete c.pic;hit=true}}
     if(hit)c.u=now;return c});
   return hit?touch({...n,items:list},n,now,by):n;
 }
@@ -103,6 +106,8 @@ export function toText(n,now,by){
   const {todo,done}=visibleItems(n);
   const body=[...todo,...done].map(i=>(i.done?'✓ ':'')+i.text).join('\n');
   let x=edit(n,{list:false,body},now,by);
+  // the items' pictures go with the note, not lost with the list
+  for(const i of [...todo,...done])if(i.pic&&!media(x).some(m=>m.id===i.pic.id))x=addMedia(x,{id:i.pic.id,kind:'image',type:'image/webp',w:i.pic.w,h:i.pic.h},now,by);
   return touch({...x,items:items(x).map(i=>i.x?i:{...i,x:true,u:now})},x,now,by);
 }
 
@@ -146,7 +151,7 @@ export function cleanNote(x){
   const n={id:x.id,title:str(x.title,LIMITS.title),body:str(x.body,LIMITS.body),list:!!x.list,pinned:!!x.pinned,
     color:COLORS.includes(x.color)?x.color:'',deleted:!!x.deleted,created:num(x.created),updated:num(x.updated),t,
     items:(Array.isArray(x.items)?x.items:[]).slice(0,LIMITS.items*2).filter(i=>i&&typeof i.id==='string'&&i.id.length<=40)
-      .map(i=>({id:i.id,text:str(i.text,LIMITS.text),done:!!i.done,o:num(i.o),u:num(i.u),...(i.x?{x:true}:{})}))};
+      .map(i=>{const p=cleanPic(i.pic);return {id:i.id,text:str(i.text,LIMITS.text),done:!!i.done,o:num(i.o),u:num(i.u),...(p?{pic:p}:{}),...(i.x?{x:true}:{})}})};
   if(x.by==='a'||x.by==='b')n.by=x.by;
   if(x.rank!=null&&Number.isFinite(+x.rank))n.rank=+x.rank;
   const md=(Array.isArray(x.media)?x.media:[]).slice(0,60).filter(m=>m&&typeof m.id==='string'&&m.id.length<=40&&KINDS.includes(m.kind))

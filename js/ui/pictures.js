@@ -58,6 +58,9 @@ export async function tidyPics(){
     const noteMedia=new Set(),noteGone=new Set();
     for(const n of NOTES.list)for(const m of n.media||[]){const off=n.deleted||m.x,since=Math.max(m.u||0,n.deleted?(n.t&&n.t.deleted)||0:0);
       if(!off||now-since<2*DAY)noteMedia.add(m.id);else noteGone.add(m.id)}
+    // a list item's picture: the same, while the item is on the list (a removed or replaced one for 2 days, for undo)
+    for(const n of NOTES.list){const live=new Set();for(const i of n.items||[])if(i.pic&&!i.x&&!n.deleted){live.add(i.pic.id);noteMedia.add(i.pic.id)}
+      for(const i of n.items||[])if(i.pic&&!live.has(i.pic.id)){const since=Math.max(i.u||0,n.deleted?(n.t&&n.t.deleted)||0:0);if(now-since<2*DAY)noteMedia.add(i.pic.id);else noteGone.add(i.pic.id)}}
     // a document's photos (js/ui/docs.js): the same, while the document is there
     for(const d of HUB.list)if(d.kind==='doc')for(const p of d.pics||[]){if(!d.deleted||now-((d.t&&d.t.deleted)||0)<2*DAY)noteMedia.add(p.id);else noteGone.add(p.id)}
     for(const id of noteMedia)keep.add(id);

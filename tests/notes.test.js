@@ -177,3 +177,19 @@ test('several notes deleted at once, and brought back', ()=>{
   // the other phone keeps the deletion when it merges
   assert.equal(mergeNote(a,gone[0]).deleted,true);
 });
+
+test('a picture on one item: set, kept by both phones, checked, and kept when the list becomes text', ()=>{
+  let n=newNote('n',1,'a',{list:true,texts:['Leite','Pão']});const [a,b]=n.items.map(i=>i.id);
+  const p=setItem(n,a,{pic:{id:'mabc123',w:800,h:600}},5,'a');
+  assert.deepEqual(p.items.find(i=>i.id===a).pic,{id:'mabc123',w:800,h:600});assert.equal(p.items.find(i=>i.id===a).u,5);
+  assert.equal(setItem(p,a,{pic:{id:'mabc123',w:800,h:600}},6,'a'),p);           // the same: nothing changes
+  // one phone adds the picture, the other ticks the other item: both kept
+  const q=setItem(n,b,{done:true},6,'b'),m=mergeNote(p,q);
+  assert.equal(m.items.find(i=>i.id===a).pic.id,'mabc123');assert.equal(m.items.find(i=>i.id===b).done,true);
+  assert.equal(setItem(p,a,{pic:null},7,'a').items.find(i=>i.id===a).pic,undefined);
+  // from outside: a bad picture is dropped
+  const c=cleanNote({...p,items:p.items.map(i=>({...i,pic:i.id===a?{id:'../x',w:1}:undefined}))});assert.equal(c.items.find(i=>i.id===a).pic,undefined);
+  assert.deepEqual(cleanNote(p).items.find(i=>i.id===a).pic,{id:'mabc123',w:800,h:600});
+  // a list turned into text: the item's picture goes to the note
+  const t=toText(p,8,'a');assert.deepEqual(visibleMedia(t).map(x=>x.id),['mabc123']);
+});

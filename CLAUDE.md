@@ -190,6 +190,11 @@ module, a place on Home or More, tests and Portuguese, the way these are built.
   renames or deletes one on all notes. Two phones changing the same note's labels at once: the later wins.
   Every card shows its pin (`.npin`, outline or filled) next to the button that opens it (`.nopen`):
   a tap pins or unpins it there.
+  A list item can have one picture (`pic` {id,w,h} on the item, set with `setItem(n,id,{pic})`, merged with the
+  item like its text): the camera button on each item adds one (`#itpF`), its thumbnail opens it large with Replace
+  and Remove (`ui/itempic.js`). The file is kept like note pictures; `tidyPics` keeps it while the item is on the
+  list (and 2 days after it goes, for undo). Cards mark items with a picture; turning a list into text moves the
+  items' pictures to the note.
   Order: items and notes are put in order by dragging (`js/ui/drag.js`, pointer events so it works with a
   finger: the browser's own drag and drop doesn't on Android). Items have a grip (touch starts at once;
   the text box never starts a drag); a card is held still for 0.35 s first, so a swipe still scrolls and a
